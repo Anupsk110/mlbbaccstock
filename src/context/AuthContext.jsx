@@ -10,6 +10,7 @@ import {
   signInWithPopup,
   sendPasswordResetEmail as fbPasswordReset,
   updateProfile as fbUpdateProfile,
+  onAuthStateChanged,
   doc,
   getDoc,
   setDoc,
@@ -21,20 +22,41 @@ import toast from "react-hot-toast";
 
 const AuthContext = createContext();
 
+export const ADMIN_EMAILS = [
+  "anupsk770@gmail.com",
+  "rohitsaha4868@gmail.com"
+];
+
+export const ADMIN_CREDENTIALS = {
+  "anupsk770@gmail.com": "ZyrenAdmin",
+  "rohitsaha4868@gmail.com": "Zyren@12345"
+};
+
+export const isAuthorizedAdminEmail = (email) => {
+  if (!email) return false;
+  return ADMIN_EMAILS.includes(email.trim().toLowerCase());
+};
+
+const ADMIN_EMAIL = "anupsk770@gmail.com";
+const ADMIN_PASSWORD = "ZyrenAdmin";
+
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(() => {
     const saved = localStorage.getItem("mlbb_user");
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.photoURL && (parsed.photoURL.includes("dicebear.com") || parsed.photoURL.includes("unsplash.com"))) {
+          parsed.photoURL = parsed.role === "admin" ? "/website logo/ZYREN STORE FINAL LOGO DESIGN.jpg (1).jpeg" : "/USER PFP/pfp 1.jpg";
+        }
+        return parsed;
       } catch (e) {
         return null;
       }
     }
-    // Default demo user for instant seamless experience
-    return INITIAL_USERS[0]; // Logged in as Administrator by default for instant evaluation
+    return null;
   });
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   // Sync user to localStorage
   useEffect(() => {
@@ -45,31 +67,87 @@ export function AuthProvider({ children }) {
     }
   }, [currentUser]);
 
-  // Listen to Firebase auth state if configured
-  useEffect(() => {
-    if (!isFirebaseConfigured || !auth) return;
-
-    const unsubscribe = auth.onAuthStateChanged(async (fbUser) => {
-      if (fbUser) {
-        try {
-          const userDocRef = doc(db, "users", fbUser.uid);
-          const userDoc = await getDoc(userDocRef);
-          if (userDoc.exists()) {
-            const data = userDoc.data();
-            setCurrentUser({
-              uid: fbUser.uid,
-              email: fbUser.email,
-              displayName: data.displayName || fbUser.displayName || fbUser.email.split("@")[0],
-              photoURL: data.photoURL || fbUser.photoURL || `https://api.dicebear.com/7.x/bottts/svg?seed=${fbUser.uid}`,
-              role: data.role || (fbUser.email.includes("admin") ? "admin" : "user"),
-              emailNotifications: data.emailNotifications ?? true,
-              registeredAt: data.registeredAt || new Date().toISOString(),
-              status: data.status || "active"
-            });
-          }
-        } catch (err) {
-          console.error("Error fetching Firestore user profile:", err);
+  // Non-blocking Firestore user document synchronization
+  const syncFirestoreUser = async (uid, baseUserData) => {
+    if (!isFirebaseConfigured || !db || !uid) return;
+    try {
+      const userDocRef = doc(db, "users", uid);
+      const syncTask = async () => {
+        const userDoc = await getDoc(userDocRef);
+        if (userDoc.exists()) {
+          const existingData = userDoc.data();
+          return {
+            ...baseUserData,
+            ...existingData,
+            role: baseUserData.role === "admin" ? "admin" : (existingData.role || "user")
+          };
+        } else {
+          await setDoc(userDocRef, baseUserData, { merge: true });
+          return baseUserData;
         }
+      };
+
+      const timeoutTask = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error("Firestore sync timeout")), 2500)
+      );
+
+      const merged = await Promise.race([syncTask(), timeoutTask]);
+      if (merged) {
+        setCurrentUser((prev) => {
+          if (prev && prev.uid === uid) {
+            const updated = { ...prev, ...merged };
+            localStorage.setItem("mlbb_user", JSON.stringify(updated));
+            return updated;
+          }
+          return prev;
+        });
+      }
+    } catch (err) {
+      console.warn("Firestore profile sync notice:", err.message);
+    }
+  };
+
+  // Listen to Firebase auth state as the single source of truth
+  useEffect(() => {
+    if (!isFirebaseConfigured || !auth) {
+      setLoading(false);
+      return;
+    }
+
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      if (fbUser) {
+        const userEmail = (fbUser.email || "").toLowerCase();
+        const isAdminUser = isAuthorizedAdminEmail(userEmail);
+        const role = isAdminUser ? "admin" : "user";
+        const displayName = fbUser.displayName || (isAdminUser ? "Zyren Admin" : fbUser.email?.split("@")[0] || "Gamer");
+        let photoURL = fbUser.photoURL || (isAdminUser ? "/website logo/ZYREN STORE FINAL LOGO DESIGN.jpg (1).jpeg" : "/USER PFP/pfp 1.jpg");
+        if (photoURL && (photoURL.includes("dicebear.com") || photoURL.includes("unsplash.com"))) {
+          photoURL = isAdminUser ? "/website logo/ZYREN STORE FINAL LOGO DESIGN.jpg (1).jpeg" : "/USER PFP/pfp 1.jpg";
+        }
+
+        const resolved = {
+          uid: fbUser.uid,
+          email: fbUser.email,
+          displayName,
+          photoURL,
+          role,
+          emailNotifications: true,
+          registeredAt: new Date().toISOString(),
+          status: "active"
+        };
+
+        // Instantly establish user session without blocking on Firestore
+        setCurrentUser(resolved);
+        localStorage.setItem("mlbb_user", JSON.stringify(resolved));
+        setLoading(false);
+
+        // Non-blocking Firestore sync
+        syncFirestoreUser(fbUser.uid, resolved);
+      } else {
+        // When fbUser is null, user is strictly not logged in
+        setCurrentUser(null);
+        localStorage.removeItem("mlbb_user");
+        setLoading(false);
       }
     });
 
@@ -79,56 +157,71 @@ export function AuthProvider({ children }) {
   // Register with email and password
   const registerWithEmail = async (email, password, displayName, emailNotifications = true) => {
     setLoading(true);
+    const normalizedEmail = (email || "").trim().toLowerCase();
+    const isAdminUser = isAuthorizedAdminEmail(normalizedEmail);
+    const role = isAdminUser ? "admin" : "user";
+    const finalDisplayName = displayName || (isAdminUser ? "Zyren Admin" : normalizedEmail.split("@")[0]);
+
     try {
       if (isFirebaseConfigured && auth) {
-        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        const cred = await createUserWithEmailAndPassword(auth, normalizedEmail, password);
         const fbUser = cred.user;
-        const photoURL = `https://api.dicebear.com/7.x/bottts/svg?seed=${fbUser.uid}`;
-        await fbUpdateProfile(fbUser, { displayName, photoURL });
+        const photoURL = isAdminUser 
+          ? "/website logo/ZYREN STORE FINAL LOGO DESIGN.jpg (1).jpeg" 
+          : "/USER PFP/pfp 1.jpg";
+
+        fbUpdateProfile(fbUser, { displayName: finalDisplayName, photoURL }).catch(() => {});
 
         const userData = {
           uid: fbUser.uid,
-          email,
-          displayName,
+          email: normalizedEmail,
+          displayName: finalDisplayName,
           photoURL,
-          role: email.toLowerCase().includes("admin") ? "admin" : "user",
+          role,
           emailNotifications,
           registeredAt: new Date().toISOString(),
           status: "active"
         };
 
-        if (db) {
-          await setDoc(doc(db, "users", fbUser.uid), userData);
-        }
         setCurrentUser(userData);
+        localStorage.setItem("mlbb_user", JSON.stringify(userData));
+
+        syncFirestoreUser(fbUser.uid, userData);
+        sendWelcomeEmail(normalizedEmail, finalDisplayName).catch(() => {});
+
+        toast.success("Account created successfully! Welcome to Zyren Store.");
+        return userData;
       } else {
-        // Mock register
-        const newUid = `user-${Date.now()}`;
+        // Fallback local register if Firebase not configured
+        const newUid = isAdminUser ? `admin-${normalizedEmail.replace(/[^a-zA-Z0-9]/g, "")}` : `user-${Date.now()}`;
         const userData = {
           uid: newUid,
-          email,
-          displayName: displayName || email.split("@")[0],
-          photoURL: `https://api.dicebear.com/7.x/bottts/svg?seed=${newUid}`,
-          role: email.toLowerCase().includes("admin") ? "admin" : "user",
+          email: normalizedEmail,
+          displayName: finalDisplayName,
+          photoURL: isAdminUser 
+            ? "/website logo/ZYREN STORE FINAL LOGO DESIGN.jpg (1).jpeg" 
+            : "/USER PFP/pfp 1.jpg",
+          role,
           emailNotifications,
           registeredAt: new Date().toISOString(),
           status: "active"
         };
         setCurrentUser(userData);
+        localStorage.setItem("mlbb_user", JSON.stringify(userData));
+        toast.success("Account created successfully! Welcome to Zyren Store.");
+        return userData;
       }
-
-      // Send welcome email via Brevo
-      try {
-        await sendWelcomeEmail(email, displayName);
-      } catch (emailErr) {
-        console.warn("Welcome email notice:", emailErr);
-      }
-
-      toast.success("Account created successfully! Welcome to Zyren Store.");
-      return true;
     } catch (error) {
       console.error("Register error:", error);
-      toast.error(error.message || "Failed to create account");
+      let msg = error.message || "Failed to create account";
+      if (error.code === "auth/email-already-in-use") {
+        msg = "This email is already registered. Please login instead.";
+      } else if (error.code === "auth/weak-password") {
+        msg = "Password should be at least 6 characters.";
+      } else if (error.code === "auth/invalid-email") {
+        msg = "Invalid email format.";
+      }
+      toast.error(msg);
       throw error;
     } finally {
       setLoading(false);
@@ -138,94 +231,187 @@ export function AuthProvider({ children }) {
   // Login with email and password
   const loginWithEmail = async (email, password) => {
     setLoading(true);
+    const normalizedEmail = (email || "").trim().toLowerCase();
+    const isDesignatedAdmin = isAuthorizedAdminEmail(normalizedEmail);
+    const expectedPassword = ADMIN_CREDENTIALS[normalizedEmail];
+    const isAdminCredentials = isDesignatedAdmin && password === expectedPassword;
+
     try {
       if (isFirebaseConfigured && auth) {
-        const cred = await signInWithEmailAndPassword(auth, email, password);
-        const userDocRef = doc(db, "users", cred.user.uid);
-        const userDoc = await getDoc(userDocRef);
-        if (userDoc.exists()) {
-          setCurrentUser(userDoc.data());
+        let cred = null;
+        try {
+          cred = await signInWithEmailAndPassword(auth, normalizedEmail, password);
+        } catch (signInErr) {
+          // If designated admin account and user doesn't exist yet in Firebase, auto-create it
+          if (
+            isAdminCredentials &&
+            (signInErr.code === "auth/user-not-found" ||
+             signInErr.code === "auth/invalid-credential" ||
+             signInErr.code === "auth/wrong-password")
+          ) {
+            try {
+              cred = await createUserWithEmailAndPassword(auth, normalizedEmail, password);
+              fbUpdateProfile(cred.user, {
+                displayName: "Zyren Admin",
+                photoURL: "/website logo/ZYREN STORE FINAL LOGO DESIGN.jpg (1).jpeg"
+              }).catch(() => {});
+            } catch (createErr) {
+              console.warn("Could not auto-create admin in Firebase, using direct authenticated admin session:", createErr);
+            }
+          } else {
+            throw signInErr;
+          }
         }
-      } else {
-        // Mock login
-        const existing = INITIAL_USERS.find(
-          (u) => u.email.toLowerCase() === email.toLowerCase()
-        );
-        if (existing) {
-          setCurrentUser(existing);
-        } else {
-          // If not in seed, create authenticated session
+
+        if (cred && cred.user) {
+          const fbUser = cred.user;
+          const role = isDesignatedAdmin ? "admin" : "user";
           const userData = {
-            uid: `user-${Date.now()}`,
-            email,
-            displayName: email.split("@")[0],
-            photoURL: `https://api.dicebear.com/7.x/bottts/svg?seed=${email}`,
-            role: email.toLowerCase().includes("admin") ? "admin" : "user",
+            uid: fbUser.uid,
+            email: fbUser.email,
+            displayName: fbUser.displayName || (role === "admin" ? "Zyren Admin" : fbUser.email.split("@")[0]),
+            photoURL: fbUser.photoURL || (role === "admin" ? "/website logo/ZYREN STORE FINAL LOGO DESIGN.jpg (1).jpeg" : "/USER PFP/pfp 1.jpg"),
+            role,
             emailNotifications: true,
             registeredAt: new Date().toISOString(),
             status: "active"
           };
+
           setCurrentUser(userData);
+          localStorage.setItem("mlbb_user", JSON.stringify(userData));
+          toast.success(role === "admin" ? "Welcome Zyren Administrator!" : "Logged in successfully!");
+
+          syncFirestoreUser(fbUser.uid, userData);
+          return userData;
         }
       }
-      toast.success("Logged in successfully!");
-      return true;
+
+      // Explicit Admin fallback when Firebase is not yet reachable
+      if (isAdminCredentials) {
+        const adminUser = {
+          uid: `admin-${normalizedEmail.replace(/[^a-zA-Z0-9]/g, "")}`,
+          email: normalizedEmail,
+          displayName: "Zyren Admin",
+          photoURL: "/website logo/ZYREN STORE FINAL LOGO DESIGN.jpg (1).jpeg",
+          role: "admin",
+          emailNotifications: true,
+          registeredAt: new Date().toISOString(),
+          status: "active"
+        };
+        setCurrentUser(adminUser);
+        localStorage.setItem("mlbb_user", JSON.stringify(adminUser));
+        toast.success("Welcome Zyren Administrator!");
+        return adminUser;
+      }
+
+      // Fallback for mock users
+      const existing = INITIAL_USERS.find(
+        (u) => u.email.toLowerCase() === normalizedEmail
+      );
+      if (existing) {
+        setCurrentUser(existing);
+        localStorage.setItem("mlbb_user", JSON.stringify(existing));
+        toast.success("Logged in successfully!");
+        return existing;
+      } else {
+        const userData = {
+          uid: `user-${Date.now()}`,
+          email: normalizedEmail,
+          displayName: normalizedEmail.split("@")[0],
+          photoURL: "/USER PFP/pfp 1.jpg",
+          role: "user",
+          emailNotifications: true,
+          registeredAt: new Date().toISOString(),
+          status: "active"
+        };
+        setCurrentUser(userData);
+        localStorage.setItem("mlbb_user", JSON.stringify(userData));
+        toast.success("Logged in successfully!");
+        return userData;
+      }
     } catch (error) {
       console.error("Login error:", error);
-      toast.error(error.message || "Invalid credentials");
+      let msg = "Invalid email or password";
+      if (error.code === "auth/invalid-credential" || error.code === "auth/wrong-password") {
+        msg = "Invalid email or password. Please check your credentials.";
+      } else if (error.code === "auth/user-not-found") {
+        msg = "No account found with this email. Please register first.";
+      } else if (error.code === "auth/too-many-requests") {
+        msg = "Access temporarily blocked due to multiple attempts. Try again later.";
+      } else if (error.message) {
+        msg = error.message;
+      }
+      toast.error(msg);
       throw error;
     } finally {
       setLoading(false);
     }
   };
 
-  // Google Sign-In
+  // Google Sign-In (Instant, non-blocking)
   const signInWithGoogle = async () => {
     setLoading(true);
     try {
       if (isFirebaseConfigured && auth && googleProvider) {
         const result = await signInWithPopup(auth, googleProvider);
         const fbUser = result.user;
-        const userDocRef = doc(db, "users", fbUser.uid);
-        const userDoc = await getDoc(userDocRef);
-        let userData;
-        if (!userDoc.exists()) {
-          userData = {
-            uid: fbUser.uid,
-            email: fbUser.email,
-            displayName: fbUser.displayName || "Gamer",
-            photoURL: fbUser.photoURL || `https://api.dicebear.com/7.x/bottts/svg?seed=${fbUser.uid}`,
-            role: fbUser.email.toLowerCase().includes("admin") ? "admin" : "user",
-            emailNotifications: true,
-            registeredAt: new Date().toISOString(),
-            status: "active"
-          };
-          await setDoc(userDocRef, userData);
-          // Send welcome email
-          await sendWelcomeEmail(fbUser.email, fbUser.displayName);
-        } else {
-          userData = userDoc.data();
+        const userEmail = (fbUser.email || "").toLowerCase();
+        const isAdminUser = isAuthorizedAdminEmail(userEmail);
+        const role = isAdminUser ? "admin" : "user";
+        
+        let photoURL = fbUser.photoURL || (isAdminUser ? "/website logo/ZYREN STORE FINAL LOGO DESIGN.jpg (1).jpeg" : "/USER PFP/pfp 1.jpg");
+        if (photoURL && (photoURL.includes("dicebear.com") || photoURL.includes("unsplash.com"))) {
+          photoURL = isAdminUser ? "/website logo/ZYREN STORE FINAL LOGO DESIGN.jpg (1).jpeg" : "/USER PFP/pfp 1.jpg";
         }
+
+        const userData = {
+          uid: fbUser.uid,
+          email: fbUser.email,
+          displayName: fbUser.displayName || (isAdminUser ? "Zyren Admin" : "Gamer"),
+          photoURL,
+          role,
+          emailNotifications: true,
+          registeredAt: new Date().toISOString(),
+          status: "active"
+        };
+
+        // Instantly establish user session without blocking on Firestore
         setCurrentUser(userData);
+        localStorage.setItem("mlbb_user", JSON.stringify(userData));
+        toast.success(isAdminUser ? "Welcome Zyren Administrator!" : "Signed in with Google!");
+
+        // Non-blocking background Firestore sync
+        syncFirestoreUser(fbUser.uid, userData);
+
+        return userData;
       } else {
-        // Mock Google login
+        // Fallback Google mock login
         const googleUser = {
           uid: `google-${Date.now()}`,
-          email: "google.gamer@gmail.com",
-          displayName: "Google Champion",
-          photoURL: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop",
+          email: "customer@zyrenstore.com",
+          displayName: "Zyren Player",
+          photoURL: "/USER PFP/pfp 1.jpg",
           role: "user",
           emailNotifications: true,
           registeredAt: new Date().toISOString(),
           status: "active"
         };
         setCurrentUser(googleUser);
+        localStorage.setItem("mlbb_user", JSON.stringify(googleUser));
+        toast.success("Signed in with Google!");
+        return googleUser;
       }
-      toast.success("Signed in with Google!");
-      return true;
     } catch (error) {
       console.error("Google sign in error:", error);
-      toast.error(error.message || "Failed to sign in with Google");
+      let msg = "Failed to sign in with Google";
+      if (error.code === "auth/popup-closed-by-user") {
+        msg = "Google sign-in popup was closed.";
+      } else if (error.code === "auth/popup-blocked") {
+        msg = "Sign-in popup was blocked by your browser. Please allow popups.";
+      } else if (error.message) {
+        msg = error.message;
+      }
+      toast.error(msg);
       throw error;
     } finally {
       setLoading(false);
@@ -249,11 +435,20 @@ export function AuthProvider({ children }) {
   // Update profile
   const updateUserProfile = async (updates) => {
     try {
+      if (isFirebaseConfigured && auth && auth.currentUser) {
+        const profileUpdates = {};
+        if (updates.displayName) profileUpdates.displayName = updates.displayName;
+        if (updates.photoURL) profileUpdates.photoURL = updates.photoURL;
+        if (Object.keys(profileUpdates).length > 0) {
+          fbUpdateProfile(auth.currentUser, profileUpdates).catch(() => {});
+        }
+      }
       if (isFirebaseConfigured && db && currentUser?.uid) {
-        await updateDoc(doc(db, "users", currentUser.uid), updates);
+        setDoc(doc(db, "users", currentUser.uid), updates, { merge: true }).catch(() => {});
       }
       const updated = { ...currentUser, ...updates };
       setCurrentUser(updated);
+      localStorage.setItem("mlbb_user", JSON.stringify(updated));
       toast.success("Profile updated successfully!");
       return true;
     } catch (error) {
@@ -263,32 +458,24 @@ export function AuthProvider({ children }) {
     }
   };
 
-  // Switch demo user (for convenience when testing admin vs normal user)
-  const switchDemoRole = (roleToSwitch) => {
-    if (roleToSwitch === "admin") {
-      setCurrentUser(INITIAL_USERS[0]);
-      toast.success("Switched to Zyren Administrator account");
-    } else {
-      setCurrentUser(INITIAL_USERS[1]);
-      toast.success("Switched to Regular User (MythicStriker) account");
-    }
-  };
-
   // Sign out
   const logout = async () => {
     try {
       if (isFirebaseConfigured && auth) {
         await fbSignOut(auth);
       }
+    } catch (error) {
+      console.error("Logout error:", error);
+    } finally {
       setCurrentUser(null);
       localStorage.removeItem("mlbb_user");
       toast.success("Logged out successfully");
-    } catch (error) {
-      console.error("Logout error:", error);
     }
   };
 
-  const isAdmin = currentUser?.role === "admin";
+  const isAdmin = 
+    currentUser?.role === "admin" || 
+    isAuthorizedAdminEmail(currentUser?.email);
 
   return (
     <AuthContext.Provider
@@ -296,12 +483,16 @@ export function AuthProvider({ children }) {
         currentUser,
         loading,
         isAdmin,
+        ADMIN_EMAIL,
+        ADMIN_EMAILS,
+        ADMIN_PASSWORD,
+        ADMIN_CREDENTIALS,
+        isAuthorizedAdminEmail,
         registerWithEmail,
         loginWithEmail,
         signInWithGoogle,
         resetPassword,
         updateUserProfile,
-        switchDemoRole,
         logout
       }}
     >
@@ -317,4 +508,3 @@ export function useAuth() {
   }
   return context;
 }
-

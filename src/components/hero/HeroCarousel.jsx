@@ -3,13 +3,15 @@ import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowRight, MessageSquare, ChevronLeft, ChevronRight, Zap, ShieldCheck, CreditCard } from "lucide-react";
 import { useData } from "../../context/DataContext";
+import { useLanguage } from "../../context/LanguageContext";
 
 export default function HeroCarousel() {
   const { banners } = useData();
+  const { t, isRTL } = useLanguage();
   const activeBanners = (banners || []).filter((b) => b.active);
   const [currentIndex, setCurrentIndex] = useState(0);
 
-  const currentBanner = activeBanners[currentIndex] || {
+  const rawBanner = activeBanners[currentIndex] || {
     badge: "Mobile Legends: Bang Bang",
     title: "Your Trusted MLBB Account Marketplace.",
     subtitle: "Buy verified collector accounts, join our gaming community, and get exclusive member discounts with guaranteed clean email surrender.",
@@ -18,6 +20,16 @@ export default function HeroCarousel() {
     ctaSecondaryText: "Join Community",
     ctaSecondaryLink: "/community",
     image: "/banners/Moonlit Kagura in the Misty Garden.png",
+  };
+
+  // Localized banner strings if Arabic
+  const currentBanner = {
+    ...rawBanner,
+    badge: isRTL ? (currentIndex === 1 ? t("hero.badge2") : t("hero.badge1")) : rawBanner.badge,
+    title: isRTL ? (currentIndex === 1 ? t("hero.title2") : t("hero.title1")) : rawBanner.title,
+    subtitle: isRTL ? (currentIndex === 1 ? t("hero.subtitle2") : t("hero.subtitle1")) : rawBanner.subtitle,
+    ctaPrimaryText: isRTL ? t("hero.ctaBrowse") : rawBanner.ctaPrimaryText,
+    ctaSecondaryText: isRTL ? t("hero.ctaCommunity") : rawBanner.ctaSecondaryText,
   };
 
   useEffect(() => {
@@ -136,15 +148,15 @@ export default function HeroCarousel() {
               <div className="hidden sm:flex pt-2 sm:pt-4 items-center gap-2 sm:gap-3 text-[10px] sm:text-[11px] text-slate-300 font-medium">
                 <div className="flex items-center gap-1 bg-[#090910]/80 backdrop-blur-md px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full border border-white/5 shrink-0 whitespace-nowrap">
                   <Zap className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#00f2fe] animate-pulse" />
-                  <span>Instant Transfer</span>
+                  <span>{t("common.instantDelivery")}</span>
                 </div>
                 <div className="flex items-center gap-1 bg-[#090910]/80 backdrop-blur-md px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full border border-white/5 shrink-0 whitespace-nowrap">
                   <ShieldCheck className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#7c5cfc]" />
-                  <span>Clean Bind Surrender</span>
+                  <span>{t("common.safeHandover")}</span>
                 </div>
                 <div className="flex items-center gap-1 bg-[#090910]/80 backdrop-blur-md px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full border border-white/5 shrink-0 whitespace-nowrap">
                   <CreditCard className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-400" />
-                  <span>Escrow Protected</span>
+                  <span>{t("common.verifiedEscrow")}</span>
                 </div>
               </div>
             </motion.div>

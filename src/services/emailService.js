@@ -1,52 +1,76 @@
 // Secure Email Service calling backend Brevo API endpoints
 
-const API_URL = import.meta.env.VITE_API_URL || (typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") ? "http://localhost:5000/api" : "/api");
+const CONFIGURED_API_URL = import.meta.env.PROD ? "/api" : (import.meta.env.VITE_API_URL || "/api");
+
+/**
+ * Helper to call backend email endpoints with multi-port / proxy auto-fallback
+ */
+async function callEmailApi(endpointPath, payload) {
+  const candidates = [
+    CONFIGURED_API_URL ? `${CONFIGURED_API_URL}${endpointPath}` : null,
+    `/api${endpointPath}`,
+    !import.meta.env.PROD ? `http://localhost:5001/api${endpointPath}` : null,
+    !import.meta.env.PROD ? `http://localhost:5000/api${endpointPath}` : null,
+  ].filter((url, index, self) => url && self.indexOf(url) === index);
+
+  let lastError = null;
+
+  for (const url of candidates) {
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        return {
+          success: false,
+          message: data.details || data.error || data.message || `Server returned ${response.status}`,
+        };
+      }
+
+      return data;
+    } catch (err) {
+      lastError = err;
+      // Network/fetch error on this candidate URL, try next candidate
+      continue;
+    }
+  }
+
+  // All endpoints failed to connect
+  console.error("Backend email dispatch error across all endpoints:", lastError?.message);
+  return {
+    success: false,
+    isOffline: true,
+    message: `Backend server is not reachable (${lastError?.message || "Connection refused"}). Ensure you are running 'npm run dev'.`,
+  };
+}
 
 /**
  * Send welcome email via Brevo backend
  */
 export async function sendWelcomeEmail(email, displayName) {
-  try {
-    const response = await fetch(`${API_URL}/email/welcome`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, displayName }),
-    });
-
-    if (!response.ok) {
-      const data = await response.json();
-      console.warn("Backend welcome email notification:", data.message);
-      return { success: false, message: data.message };
-    }
-
-    return await response.json();
-  } catch (err) {
-    console.warn("Could not reach backend email server (using local simulation):", err.message);
+  const res = await callEmailApi("/email/welcome", { email, displayName });
+  if (res.isOffline) {
+    console.warn("Backend welcome email simulated (server offline):", res.message);
     return { success: true, simulated: true };
   }
+  return res;
 }
 
 /**
  * Send new account listing announcement to opted-in users
  */
 export async function sendNewListingEmail(account, recipients = []) {
-  try {
-    const response = await fetch(`${API_URL}/email/new-listing`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ account, recipients }),
-    });
-
-    if (!response.ok) {
-      const data = await response.json();
-      return { success: false, message: data.message };
-    }
-
-    return await response.json();
-  } catch (err) {
-    console.warn("Backend email dispatch simulated:", err.message);
+  const res = await callEmailApi("/email/new-listing", { account, recipients });
+  if (res.isOffline) {
+    console.warn("Backend new listing email simulated (server offline):", res.message);
     return { success: true, simulated: true, count: recipients.length };
   }
+  return res;
 }
 
 /**
@@ -60,22 +84,5 @@ export async function sendMembershipEmail() {
  * Send payment receipt email with PDF attachment
  */
 export async function sendReceiptEmail(receipt, pdfBase64 = null) {
-  try {
-    const response = await fetch(`${API_URL}/email/receipt`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ receipt, pdfBase64 }),
-    });
-
-    if (!response.ok) {
-      const data = await response.json();
-      return { success: false, message: data.message };
-    }
-
-    return await response.json();
-  } catch (err) {
-    console.warn("Backend receipt email dispatch simulated:", err.message);
-    return { success: true, simulated: true };
-  }
+  return await callEmailApi("/email/receipt", { receipt, pdfBase64 });
 }
-

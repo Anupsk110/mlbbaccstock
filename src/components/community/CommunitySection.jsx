@@ -36,11 +36,27 @@ export default function CommunitySection() {
       </div>
 
       {/* 3 Community Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {displayPosts.map((post) => (
-          <CommunityCard key={post.id} post={post} />
-        ))}
-      </div>
+      {displayPosts.length > 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {displayPosts.map((post) => (
+            <CommunityCard key={post.id} post={post} />
+          ))}
+        </div>
+      ) : (
+        <div className="text-center py-10 bg-[#0a0a12]/80 rounded-3xl border border-dashed border-[#1a1a2a] p-6 space-y-2">
+          <MessageSquare className="w-8 h-8 text-slate-600 mx-auto" />
+          <p className="text-sm font-bold text-white">No community discussions yet</p>
+          <p className="text-xs text-slate-500">Be the first player to start a discussion or review!</p>
+          <div className="pt-2">
+            <Link
+              to="/community"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#7c5cfc]/20 hover:bg-[#7c5cfc]/30 text-[#7c5cfc] border border-[#7c5cfc]/40 text-xs font-bold transition"
+            >
+              Start First Discussion
+            </Link>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

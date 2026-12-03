@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { 
   ArrowLeft, 
@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useData } from "../context/DataContext";
 import { useAuth } from "../context/AuthContext";
+import { subscribeToPostComments } from "../services/communityService";
 import { timeAgo } from "../utils/formatters";
 import toast from "react-hot-toast";
 
@@ -22,6 +23,21 @@ export default function PostDetailPage() {
 
   const post = (posts || []).find((p) => p.id === id);
   const [commentText, setCommentText] = useState("");
+  const [guestCommentName, setGuestCommentName] = useState("");
+  const [subcollectionComments, setSubcollectionComments] = useState([]);
+
+  // Subscribe to real-time subcollection comments if available
+  useEffect(() => {
+    if (!id) return;
+    const unsubscribe = subscribeToPostComments(id, (liveComments) => {
+      if (liveComments && liveComments.length > 0) {
+        setSubcollectionComments(liveComments);
+      }
+    });
+    return () => {
+      if (typeof unsubscribe === "function") unsubscribe();
+    };
+  }, [id]);
 
   if (!post) {
     return (
@@ -34,17 +50,26 @@ export default function PostDetailPage() {
     );
   }
 
+  // Merge embedded post comments and subcollection comments, deduplicated by id
+  const existingMap = new Map();
+  (post.comments || []).forEach((c) => existingMap.set(c.id, c));
+  subcollectionComments.forEach((c) => existingMap.set(c.id, c));
+  const mergedComments = Array.from(existingMap.values()).sort(
+    (a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0)
+  );
+
   const handleCommentSubmit = (e) => {
     e.preventDefault();
-    if (!currentUser) {
-      toast.error("Please sign in to comment.");
-      return;
-    }
     if (!commentText.trim()) return;
 
+    const authorName = currentUser?.displayName || guestCommentName.trim() || "Community Gamer";
+    const authorAvatar = currentUser?.photoURL || "/USER PFP/pfp 1.jpg";
+
     addComment(post.id, {
-      authorName: currentUser.displayName || "Gamer",
-      authorAvatar: currentUser.photoURL || `https://api.dicebear.com/7.x/bottts/svg?seed=${currentUser.email}`,
+      authorName,
+      authorAvatar,
+      authorUid: currentUser?.uid || "guest",
+      authorEmail: currentUser?.email || "",
       content: commentText.trim(),
     });
 
@@ -68,7 +93,7 @@ export default function PostDetailPage() {
         <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#1b1b2a]">
           <div className="flex items-center gap-3">
             <img
-              src={post.authorAvatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${post.authorName}`}
+              src={post.authorAvatar || "/USER PFP/pfp 1.jpg"}
               alt={post.authorName}
               className="w-10 h-10 rounded-full object-cover border border-[#7c5cfc]/30"
             />
@@ -154,28 +179,36 @@ export default function PostDetailPage() {
       {/* Discussion & Comments Thread */}
       <div className="bg-[#0e0e18] p-6 sm:p-8 rounded-3xl border border-[#1b1b2a] shadow-card space-y-6">
         <h3 className="font-black text-base text-white">
-          Comments ({(post.comments || []).length})
+          Comments ({mergedComments.length})
         </h3>
 
         {/* Comment input form */}
         <form onSubmit={handleCommentSubmit} className="space-y-3">
+          {!currentUser && (
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                placeholder="Your Name (Optional Gamer Tag)"
+                value={guestCommentName}
+                onChange={(e) => setGuestCommentName(e.target.value)}
+                className="w-full sm:w-64 px-3.5 py-2 text-xs rounded-xl bg-[#131320] border border-[#222238] text-white placeholder-slate-500 focus:outline-none focus:border-[#7c5cfc]"
+              />
+              <span className="text-[11px] text-slate-500 hidden sm:inline">Posting as community guest</span>
+            </div>
+          )}
+
           <textarea
             rows={3}
-            placeholder={
-              currentUser
-                ? "Write a reply or share your thought..."
-                : "Please sign in to join the discussion."
-            }
-            disabled={!currentUser}
+            placeholder="Write a reply or share your thought..."
             value={commentText}
             onChange={(e) => setCommentText(e.target.value)}
-            className="w-full p-3.5 text-xs sm:text-sm rounded-2xl bg-[#131320] border border-[#222238] text-white placeholder-slate-500 focus:outline-none focus:border-[#7c5cfc] resize-none disabled:opacity-50"
+            className="w-full p-3.5 text-xs sm:text-sm rounded-2xl bg-[#131320] border border-[#222238] text-white placeholder-slate-500 focus:outline-none focus:border-[#7c5cfc] resize-none"
           />
 
           <div className="flex justify-end">
             <button
               type="submit"
-              disabled={!currentUser || !commentText.trim()}
+              disabled={!commentText.trim()}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#7c5cfc] hover:bg-[#6b47f5] text-white text-xs font-black shadow-lg shadow-[#7c5cfc]/25 transition disabled:opacity-50"
             >
               <Send className="w-3.5 h-3.5" />
@@ -186,8 +219,8 @@ export default function PostDetailPage() {
 
         {/* List of comments */}
         <div className="space-y-3 pt-3 border-t border-[#1b1b2a]">
-          {(post.comments || []).length > 0 ? (
-            (post.comments || []).map((comm) => (
+          {mergedComments.length > 0 ? (
+            mergedComments.map((comm) => (
               <div
                 key={comm.id}
                 className="p-4 rounded-2xl bg-[#111120] border border-[#1b1b2a] space-y-2"
@@ -195,7 +228,7 @@ export default function PostDetailPage() {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
                     <img
-                      src={comm.authorAvatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${comm.authorName}`}
+                      src={comm.authorAvatar || "/USER PFP/pfp 1.jpg"}
                       alt={comm.authorName}
                       className="w-7 h-7 rounded-full object-cover border border-[#7c5cfc]/30"
                     />

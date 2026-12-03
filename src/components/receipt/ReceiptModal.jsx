@@ -1,24 +1,26 @@
 import React, { useState, useEffect } from "react";
-import { 
-  X, 
-  Receipt, 
-  Download, 
-  Send, 
-  CheckCircle2, 
-  AlertCircle, 
+import {
+  X,
+  Receipt,
+  Download,
+  Send,
+  CheckCircle2,
+  AlertCircle,
   Sparkles,
   Calculator,
   User,
   Mail,
-  DollarSign 
+  DollarSign
 } from "lucide-react";
 import { generateReceiptPDF, downloadReceiptPDF } from "../../services/receiptService";
 import { formatINR, formatUSD, generateReceiptNumber } from "../../utils/formatters";
 import { useData } from "../../context/DataContext";
+import { useLanguage } from "../../context/LanguageContext";
 import toast from "react-hot-toast";
 
 export default function ReceiptModal({ account, onClose }) {
   const { users, addReceipt, sendReceiptToCustomer, markAccountAsSold } = useData();
+  const { t } = useLanguage();
 
   const [buyerEmail, setBuyerEmail] = useState("");
   const [buyerName, setBuyerName] = useState("");
@@ -70,7 +72,7 @@ export default function ReceiptModal({ account, onClose }) {
       paymentMethod,
       paymentStatus: "Verified & Paid",
       thankYouMessage:
-        "Thank you for choosing our marketplace! We truly appreciate your trust and support. We hope you enjoy your new MLBB account. Welcome to our gaming community!",
+        "Thank you for choosing Zyren Store! We truly appreciate your trust and support. We hope you enjoy your new MLBB account. Welcome to our gaming community!",
     };
 
     const saved = addReceipt(newReceipt);
@@ -94,8 +96,10 @@ export default function ReceiptModal({ account, onClose }) {
     if (!generatedReceipt) return;
     setIsSendingEmail(true);
     try {
-      await sendReceiptToCustomer(generatedReceipt);
-      setEmailSentSuccess(true);
+      const res = await sendReceiptToCustomer(generatedReceipt);
+      if (res && res.success !== false) {
+        setEmailSentSuccess(true);
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -106,9 +110,9 @@ export default function ReceiptModal({ account, onClose }) {
   if (!account) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-[#0e0e18] w-full max-w-2xl rounded-3xl border border-[#1b1b2a] shadow-2xl p-6 sm:p-8 space-y-6 my-8 animate-in zoom-in-95 duration-150">
-        
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+      <div className="bg-[#0e0e18] w-full max-w-2xl rounded-2xl sm:rounded-3xl border border-[#1b1b2a] shadow-2xl p-4 sm:p-8 space-y-4 sm:space-y-6 my-auto max-h-[92vh] overflow-y-auto animate-in zoom-in-95 duration-150">
+
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-[#1b1b2a]">
           <div className="flex items-center gap-3">
@@ -117,10 +121,10 @@ export default function ReceiptModal({ account, onClose }) {
             </div>
             <div>
               <h3 className="font-black text-lg text-white">
-                Generate Payment Receipt
+                {t("receipt.modalTitle")}
               </h3>
               <p className="text-xs text-slate-400">
-                Official Zyren Store verified transaction record
+                {t("receipt.modalSubtitle")}
               </p>
             </div>
           </div>
@@ -148,7 +152,7 @@ export default function ReceiptModal({ account, onClose }) {
               {account.title}
             </h4>
             <p className="text-xs text-slate-400">
-              Rank: {account.highestRank} | Price: {formatINR(account.priceINR)}
+              Skins: {account.totalSkins} | Price: {formatINR(account.priceINR)}
             </p>
           </div>
         </div>
@@ -248,20 +252,20 @@ export default function ReceiptModal({ account, onClose }) {
             </div>
 
             {/* Receipt Breakdown Box */}
-            <div className="p-5 rounded-2xl bg-[#131320] border border-[#1b1b2a] space-y-2 text-xs">
-              <div className="flex justify-between">
+            <div className="p-4 sm:p-5 rounded-2xl bg-[#131320] border border-[#1b1b2a] space-y-2.5 text-xs">
+              <div className="flex flex-col sm:flex-row sm:justify-between gap-0.5 sm:gap-2">
                 <span className="text-slate-400">Buyer:</span>
-                <span className="font-bold text-white">
+                <span className="font-bold text-white break-all sm:text-right">
                   {generatedReceipt.buyerName} ({generatedReceipt.buyerEmail})
                 </span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex flex-col sm:flex-row sm:justify-between gap-0.5 sm:gap-2">
                 <span className="text-slate-400">Account:</span>
-                <span className="font-bold text-white">
+                <span className="font-bold text-white sm:text-right">
                   {generatedReceipt.accountTitle}
                 </span>
               </div>
-              <div className="flex justify-between pt-2 border-t border-[#1b1b2a] font-black text-base text-[#7c5cfc]">
+              <div className="flex justify-between items-center pt-2 border-t border-[#1b1b2a] font-black text-sm sm:text-base text-[#7c5cfc]">
                 <span>Total Paid Amount:</span>
                 <span>{formatINR(generatedReceipt.finalAmountINR)}</span>
               </div>
@@ -275,26 +279,25 @@ export default function ReceiptModal({ account, onClose }) {
                 className="py-3 px-4 rounded-full border border-[#7c5cfc] text-[#7c5cfc] hover:bg-[#7c5cfc]/10 font-bold text-xs flex items-center justify-center gap-2 transition"
               >
                 <Download className="w-4 h-4" />
-                <span>Download PDF Receipt</span>
+                <span>{t("receipt.downloadPdf")}</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleSendEmail}
                 disabled={isSendingEmail || emailSentSuccess}
-                className={`py-3 px-4 rounded-full text-white font-black text-xs flex items-center justify-center gap-2 shadow-lg transition ${
-                  emailSentSuccess
+                className={`py-3 px-4 rounded-full text-white font-black text-xs flex items-center justify-center gap-2 shadow-lg transition ${emailSentSuccess
                     ? "bg-emerald-600 shadow-emerald-600/25"
                     : "bg-[#7c5cfc] hover:bg-[#6b47f5] shadow-[#7c5cfc]/25 disabled:opacity-50"
-                }`}
+                  }`}
               >
                 <Send className="w-4 h-4" />
                 <span>
                   {emailSentSuccess
                     ? "Receipt Sent via Brevo!"
                     : isSendingEmail
-                    ? "Sending via Brevo..."
-                    : "Send Receipt via Email"}
+                      ? "Sending via Brevo..."
+                      : "Send Receipt via Email"}
                 </span>
               </button>
             </div>

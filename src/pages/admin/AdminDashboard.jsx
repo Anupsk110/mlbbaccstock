@@ -1,15 +1,17 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { 
-  ShoppingBag, 
-  Users, 
-  Receipt, 
-  MessageSquare, 
-  Plus, 
-  ArrowRight 
+import {
+  ShoppingBag,
+  Users,
+  Receipt,
+  MessageSquare,
+  Plus,
+  ArrowRight
 } from "lucide-react";
 import { useData } from "../../context/DataContext";
 import { formatINR, formatDate } from "../../utils/formatters";
+import StockProfitTracker from "../../components/admin/StockProfitTracker";
+import AdminNotesSection from "../../components/admin/AdminNotesSection";
 
 export default function AdminDashboard() {
   const { accounts, users, posts, receipts } = useData();
@@ -78,39 +80,42 @@ export default function AdminDashboard() {
       </div>
 
       {/* Metrics Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
         {stats.map((s, idx) => {
           const Icon = s.icon;
           return (
             <Link
               key={idx}
               to={s.link}
-              className="bg-[#0e0e18] p-5 rounded-3xl border border-[#1b1b2a] shadow-card hover:border-[#7c5cfc]/40 hover:shadow-card-hover transition flex flex-col justify-between group"
+              className="bg-[#0e0e18] p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-[#1b1b2a] shadow-card hover:border-[#7c5cfc]/40 hover:shadow-card-hover transition flex flex-col justify-between group"
             >
               <div>
-                <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-bold text-slate-400">{s.title}</span>
-                  <div className="w-9 h-9 rounded-2xl bg-[#7c5cfc]/15 text-[#7c5cfc] border border-[#7c5cfc]/30 flex items-center justify-center group-hover:scale-110 transition">
-                    <Icon className="w-4 h-4" />
+                <div className="flex items-center justify-between mb-2 sm:mb-3">
+                  <span className="text-[11px] sm:text-xs font-bold text-slate-400 line-clamp-1">{s.title}</span>
+                  <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl sm:rounded-2xl bg-[#7c5cfc]/15 text-[#7c5cfc] border border-[#7c5cfc]/30 flex items-center justify-center group-hover:scale-110 transition shrink-0">
+                    <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </div>
                 </div>
-                <p className="text-2xl font-black text-white">
+                <p className="text-lg sm:text-2xl font-black text-white">
                   {s.value}
                 </p>
               </div>
-              <p className="text-[11px] text-slate-400 mt-3 border-t border-[#1b1b2a] pt-2 flex items-center justify-between">
-                <span>{s.subtext}</span>
-                <ArrowRight className="w-3 h-3 text-[#7c5cfc]" />
+              <p className="text-[10px] sm:text-[11px] text-slate-400 mt-2 sm:mt-3 border-t border-[#1b1b2a] pt-1.5 sm:pt-2 flex items-center justify-between">
+                <span className="truncate">{s.subtext}</span>
+                <ArrowRight className="w-3 h-3 text-[#7c5cfc] shrink-0" />
               </p>
             </Link>
           );
         })}
       </div>
 
+      {/* Stock, Sales & Profit Tracking Section (Automated Firestore Analytics) */}
+      <StockProfitTracker accounts={accounts} receipts={receipts} />
+
       {/* Recent Receipts & Quick Actions */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
         {/* Recent Payment Receipts */}
-        <div className="lg:col-span-8 bg-[#0e0e18] p-6 rounded-3xl border border-[#1b1b2a] shadow-card space-y-4">
+        <div className="lg:col-span-8 bg-[#0e0e18] p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-[#1b1b2a] shadow-card space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-black text-sm text-white flex items-center gap-2">
               <Receipt className="w-4 h-4 text-[#7c5cfc]" />
@@ -153,7 +158,7 @@ export default function AdminDashboard() {
         </div>
 
         {/* Quick Operations panel */}
-        <div className="lg:col-span-4 bg-[#0e0e18] p-6 rounded-3xl border border-[#1b1b2a] shadow-card space-y-4">
+        <div className="lg:col-span-4 bg-[#0e0e18] p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-[#1b1b2a] shadow-card space-y-4">
           <h3 className="font-black text-sm text-white">
             Quick Administrative Actions
           </h3>
@@ -201,6 +206,9 @@ export default function AdminDashboard() {
           </div>
         </div>
       </div>
+
+      {/* Admin Scratchpad / Real-time Notes Stored in Firestore */}
+      <AdminNotesSection />
     </div>
   );
 }

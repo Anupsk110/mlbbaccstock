@@ -21,6 +21,12 @@ body {
   font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
 }
 
+[dir="rtl"],
+.font-arabic,
+html[dir="rtl"] body {
+  font-family: 'Cairo', 'Tajawal', 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
 /* Custom smooth dark scrollbar */
 ::-webkit-scrollbar {
   width: 7px;

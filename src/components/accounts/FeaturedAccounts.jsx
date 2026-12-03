@@ -43,11 +43,23 @@ export default function FeaturedAccounts() {
       </div>
 
       {/* 4 Cards Grid (2 cols on mobile for clean app layout) */}
-      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
-        {displayAccounts.map((account) => (
-          <AccountCard key={account.id} account={account} />
-        ))}
-      </div>
+      {displayAccounts.length > 0 ? (
+        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+          {displayAccounts.map((account) => (
+            <AccountCard key={account.id} account={account} />
+          ))}
+        </div>
+      ) : (
+        <div className="py-12 sm:py-16 text-center rounded-3xl bg-[#0a0a12]/80 border border-dashed border-[#1a1a2a] p-6 space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-[#00f2fe]/10 border border-[#00f2fe]/20 text-[#00f2fe] flex items-center justify-center mx-auto">
+            <CreditCard className="w-6 h-6" />
+          </div>
+          <h3 className="text-sm sm:text-base font-bold text-white">No Accounts Listed Yet</h3>
+          <p className="text-xs text-slate-400 max-w-md mx-auto">
+            Fresh verified MLBB accounts are currently being evaluated and will be listed here soon.
+          </p>
+        </div>
+      )}
     </section>
   );
 }

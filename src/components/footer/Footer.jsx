@@ -3,17 +3,18 @@ import { Link } from "react-router-dom";
 import { 
   ArrowRight, 
   MessageCircle, 
-  Heart,
   Youtube,
   Instagram,
   Twitter,
   Disc as DiscordIcon 
 } from "lucide-react";
 import { useData } from "../../context/DataContext";
+import { useLanguage } from "../../context/LanguageContext";
 import toast from "react-hot-toast";
 
 export default function Footer() {
   const { settings } = useData();
+  const { t, isRTL } = useLanguage();
   const [newsletterEmail, setNewsletterEmail] = useState("");
 
   const handleNewsletterSubmit = (e) => {
@@ -24,9 +25,18 @@ export default function Footer() {
   };
 
   const openWhatsApp = () => {
-    const phone = settings.whatsappNumber?.replace(/[^0-9]/g, "") || "919876543210";
+    const phone = settings.whatsappNumber?.replace(/[^0-9]/g, "") || "917005322423";
     const text = encodeURIComponent("Hello Zyren Store! I need some assistance with an account / marketplace.");
-    window.open(`https://wa.me/${phone}?text=${text}`, "_blank");
+    const url = `https://api.whatsapp.com/send?phone=${phone}&text=${text}`;
+    const isIOS =
+      /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const isMobile = isIOS || /Android/i.test(navigator.userAgent);
+    if (isMobile) {
+      window.location.href = url;
+    } else {
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
   };
 
   return (
@@ -41,19 +51,23 @@ export default function Footer() {
           
           {/* Col 1: Brand Info */}
           <div className="col-span-2 lg:col-span-2 space-y-2 sm:space-y-3">
-            <Link to="/" className="inline-block group">
+            <Link to="/" className="inline-flex items-center gap-2.5 sm:gap-3 group">
               <img
                 src="/website logo/ZYREN STORE FINAL LOGO DESIGN.jpg (1).jpeg"
                 alt="Zyren Store"
-                className="h-8 sm:h-9 md:h-10 w-auto rounded-lg object-contain transition-transform group-hover:scale-105 drop-shadow-[0_0_12px_rgba(237,5,7,0.3)]"
+                className="h-9 sm:h-10 w-auto rounded-xl object-contain transition-transform group-hover:scale-105 drop-shadow-[0_0_12px_rgba(237,5,7,0.35)]"
                 onError={(e) => {
                   e.currentTarget.src = "/zyren-logo.jpeg";
                 }}
               />
+              <span className="font-black text-lg sm:text-xl tracking-wider uppercase text-white font-sans flex items-center gap-1.5 leading-none select-none">
+                <span>ZYREN</span>
+                <span className="text-red-500">STORE</span>
+              </span>
             </Link>
 
             <p className="text-[11px] sm:text-xs text-slate-400 leading-relaxed max-w-sm">
-              Your one-stop platform for MLBB accounts, gaming community, and verified escrow transactions.
+              {t("footer.brandDesc")}
             </p>
 
             {/* Social Icons */}
@@ -77,7 +91,7 @@ export default function Footer() {
                 <Youtube className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
               </a>
               <a
-                href={settings.instagramUrl || "https://instagram.com"}
+                href={settings.instagramUrl || "https://www.instagram.com/zyren_official_store/"}
                 target="_blank"
                 rel="noreferrer"
                 className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#0d0d16] border border-[#1e1e30] flex items-center justify-center hover:text-pink-400 hover:border-pink-400/60 transition"
@@ -100,22 +114,27 @@ export default function Footer() {
           {/* Col 2: Quick Links */}
           <div className="col-span-1">
             <h4 className="font-bold text-[10px] sm:text-xs uppercase tracking-wider text-white mb-2 sm:mb-2.5">
-              Quick Links
+              {t("footer.quickLinks")}
             </h4>
             <ul className="space-y-1 sm:space-y-1.5 text-[11px] sm:text-xs text-slate-400">
               <li>
                 <Link to="/" className="hover:text-[#7c5cfc] transition">
-                  Home
+                  {t("nav.home")}
                 </Link>
               </li>
               <li>
                 <Link to="/accounts" className="hover:text-[#7c5cfc] transition">
-                  Accounts for Sale
+                  {t("nav.accounts")}
+                </Link>
+              </li>
+              <li>
+                <Link to="/sold-out" className="hover:text-[#7c5cfc] transition">
+                  {t("nav.soldOut") || "Sold Out"}
                 </Link>
               </li>
               <li>
                 <Link to="/community" className="hover:text-[#7c5cfc] transition">
-                  Community Hub
+                  {t("nav.community")}
                 </Link>
               </li>
             </ul>
@@ -124,32 +143,32 @@ export default function Footer() {
           {/* Col 3: Support */}
           <div className="col-span-1">
             <h4 className="font-bold text-[10px] sm:text-xs uppercase tracking-wider text-white mb-2 sm:mb-2.5">
-              Support
+              {t("footer.legal")}
             </h4>
             <ul className="space-y-1 sm:space-y-1.5 text-[11px] sm:text-xs text-slate-400">
               <li>
                 <Link to="/about" className="hover:text-[#7c5cfc] transition">
-                  About Us
+                  {t("nav.about")}
                 </Link>
               </li>
               <li>
                 <Link to="/contact" className="hover:text-[#7c5cfc] transition">
-                  Contact
+                  {t("nav.contact")}
                 </Link>
               </li>
               <li>
                 <Link to="/terms" className="hover:text-[#7c5cfc] transition">
-                  Terms & Conditions
+                  {t("footer.terms")}
                 </Link>
               </li>
               <li>
                 <Link to="/privacy" className="hover:text-[#7c5cfc] transition">
-                  Privacy Policy
+                  {t("footer.privacy")}
                 </Link>
               </li>
               <li>
                 <Link to="/refund" className="hover:text-[#7c5cfc] transition">
-                  Refund Policy
+                  {t("footer.refund")}
                 </Link>
               </li>
             </ul>
@@ -192,10 +211,10 @@ export default function Footer() {
                 </div>
                 <div>
                   <h5 className="text-[11px] sm:text-xs font-bold text-white leading-tight">
-                    Need Help?
+                    {t("footer.needHelp")}
                   </h5>
                   <p className="text-[9px] sm:text-[10px] text-slate-400">
-                    WhatsApp 24/7
+                    {t("footer.whatsApp247")}
                   </p>
                 </div>
               </div>
@@ -205,7 +224,7 @@ export default function Footer() {
                 onClick={openWhatsApp}
                 className="py-1 px-3 sm:py-1.5 sm:px-4 rounded-lg bg-[#7c5cfc] hover:bg-[#6b47fc] text-white text-[11px] sm:text-xs font-bold text-center transition shadow-sm shrink-0"
               >
-                Chat Now
+                {t("footer.chatNow")}
               </button>
             </div>
           </div>
@@ -213,12 +232,19 @@ export default function Footer() {
         </div>
 
         {/* Bottom Bar */}
-        <div className="mt-6 sm:mt-8 pt-3 sm:pt-4 border-t border-[#151522] flex flex-row items-center justify-between gap-2 text-[10px] sm:text-[11px] text-slate-500">
-          <p>© 2026 Zyren Store. All rights reserved.</p>
-          <div className="flex items-center gap-1">
-            <span>Made with</span>
-            <Heart className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-rose-500 fill-rose-500 inline" />
-            <span>for MLBB Fans</span>
+        <div className="mt-6 sm:mt-8 pt-3 sm:pt-4 border-t border-[#151522] flex flex-col sm:flex-row items-center justify-between gap-3 text-[10px] sm:text-[11px] text-slate-500">
+          <p>© 2026 Zyren Store. {t("footer.copyright")}</p>
+          
+          <div className="flex items-center gap-1 text-slate-400">
+            <span>Developed By</span>
+            <a
+              href="https://synkstudio.in/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold text-[#7c5cfc] hover:text-[#a089fc] transition hover:underline"
+            >
+              SYNK STUDIO
+            </a>
           </div>
         </div>
       </div>

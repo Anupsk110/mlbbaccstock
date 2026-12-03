@@ -1,0 +1,9 @@
+# Robots.txt for Zyren Store (https://zyrenmlbbstore.in)
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /api/
+
+# Sitemap Location
+Sitemap: https://zyrenmlbbstore.in/sitemap.xml

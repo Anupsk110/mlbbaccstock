@@ -54,7 +54,8 @@ export default function AdminBanners() {
       setImageUrl(res.url);
       toast.success("Banner image uploaded to Cloudinary!");
     } catch (err) {
-      toast.error("Upload failed");
+      console.error("Banner upload error:", err);
+      toast.error("Upload failed: " + (err.message || "Network error"));
     } finally {
       setIsUploading(false);
     }

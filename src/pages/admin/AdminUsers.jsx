@@ -38,7 +38,89 @@ export default function AdminUsers() {
       </div>
 
       <div className="bg-[#0e0e18] rounded-3xl border border-[#1b1b2a] shadow-card overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Mobile View: Touch-friendly user cards */}
+        <div className="md:hidden divide-y divide-[#1b1b2a]">
+          {filtered.length === 0 ? (
+            <div className="p-8 text-center text-slate-500 text-xs font-semibold">
+              No users found matching "{search}"
+            </div>
+          ) : (
+            filtered.map((user) => (
+              <div key={user.uid} className="p-4 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <img
+                      src={user.photoURL || "/USER PFP/pfp 1.jpg"}
+                      alt=""
+                      className="w-10 h-10 rounded-full object-cover border border-[#7c5cfc]/30 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <span className="font-extrabold text-white text-xs truncate block">
+                        {user.displayName}
+                      </span>
+                      <span className="text-[10px] text-slate-400 truncate block">
+                        {user.email}
+                      </span>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`text-[9px] font-black px-2 py-0.5 rounded-full shrink-0 ${
+                      user.status === "suspended"
+                        ? "bg-rose-500/15 text-rose-400 border border-rose-500/30"
+                        : "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                    }`}
+                  >
+                    {user.status === "suspended" ? "Suspended" : "Active"}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between text-[11px] pt-1 border-t border-[#161625] text-slate-400">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
+                        user.role === "admin"
+                          ? "bg-[#7c5cfc]/20 text-[#7c5cfc] border border-[#7c5cfc]/40 font-black"
+                          : "bg-[#131320] text-slate-300 border border-[#1b1b2a]"
+                      }`}
+                    >
+                      {user.role === "admin" ? "Admin" : "Buyer"}
+                    </span>
+
+                    {user.emailNotifications ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-semibold">
+                        <CheckCircle2 className="w-3 h-3" />
+                        <span>Alerts On</span>
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-slate-500">Alerts Off</span>
+                    )}
+                  </div>
+
+                  <span className="text-[10px] text-slate-500">
+                    {formatDate(user.registeredAt)}
+                  </span>
+                </div>
+
+                <div className="pt-1">
+                  <button
+                    onClick={() => toggleUserStatus(user.uid)}
+                    className={`w-full py-1.5 rounded-xl text-xs font-bold transition text-center ${
+                      user.status === "suspended"
+                        ? "bg-emerald-600 text-white hover:bg-emerald-500"
+                        : "bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 border border-rose-500/30"
+                    }`}
+                  >
+                    {user.status === "suspended" ? "Reactivate User" : "Suspend User Access"}
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop View: Full Data Table */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-[#111120] text-slate-400 uppercase font-black border-b border-[#1b1b2a] text-[10px] tracking-wider">
               <tr>
@@ -56,7 +138,7 @@ export default function AdminUsers() {
                   <td className="p-4">
                     <div className="flex items-center gap-3">
                       <img
-                        src={user.photoURL || `https://api.dicebear.com/7.x/bottts/svg?seed=${user.email}`}
+                        src={user.photoURL || "/USER PFP/pfp 1.jpg"}
                         alt=""
                         className="w-9 h-9 rounded-full object-cover border border-[#7c5cfc]/30"
                       />

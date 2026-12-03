@@ -13,10 +13,12 @@ import {
   Zap
 } from "lucide-react";
 import { useData } from "../context/DataContext";
+import { useLanguage } from "../context/LanguageContext";
 import { formatINR } from "../utils/formatters";
 
 export default function SellAccountPage() {
   const { settings } = useData();
+  const { t, translateRank, isRTL } = useLanguage();
 
   // Interactive valuation calculator state
   const [calcRank, setCalcRank] = useState("Mythic");
@@ -40,9 +42,18 @@ export default function SellAccountPage() {
   const estimate = calculateEstimate();
 
   const handleContactWhatsApp = () => {
-    const phone = settings.whatsappNumber?.replace(/[^0-9]/g, "") || "919876543210";
+    const phone = settings.whatsappNumber?.replace(/[^0-9]/g, "") || "917005322423";
     const text = settings.whatsappPrefillSell || "Hello! I want to sell my MLBB account through your marketplace. Please guide me through the account evaluation and listing process.";
-    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, "_blank");
+    const url = `https://api.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(text)}`;
+    const isIOS =
+      /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const isMobile = isIOS || /Android/i.test(navigator.userAgent);
+    if (isMobile) {
+      window.location.href = url;
+    } else {
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
   };
 
   return (
@@ -54,10 +65,10 @@ export default function SellAccountPage() {
           <span>Verified Escrow & Instant Payouts</span>
         </div>
         <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
-          Sell Your MLBB Account
+          {t("sell.title")}
         </h1>
         <p className="text-sm sm:text-base text-slate-400">
-          Get top-market valuation and safe escrow payout for your Mobile Legends account. Thousands of buyers are waiting for collector accounts.
+          {t("sell.subtitle")}
         </p>
       </div>
 
@@ -68,10 +79,10 @@ export default function SellAccountPage() {
             1
           </div>
           <h3 className="font-extrabold text-base text-white">
-            Submit Details & Screenshots
+            {t("sell.step1Title")}
           </h3>
           <p className="text-xs text-slate-400 leading-relaxed">
-            Message our verified admin on WhatsApp with your account profile, skin inventory, and binding status.
+            {t("sell.step1Desc")}
           </p>
         </div>
 
@@ -80,10 +91,10 @@ export default function SellAccountPage() {
             2
           </div>
           <h3 className="font-extrabold text-base text-white">
-            Instant Valuation & Offer
+            {t("sell.step2Title")}
           </h3>
           <p className="text-xs text-slate-400 leading-relaxed">
-            We evaluate your skins, emblems, and rank within 15 minutes and offer either instant direct buyout or featured marketplace listing.
+            {t("sell.step2Desc")}
           </p>
         </div>
 
@@ -92,10 +103,10 @@ export default function SellAccountPage() {
             3
           </div>
           <h3 className="font-extrabold text-base text-white">
-            Fast Payout via UPI / Bank
+            {t("sell.step3Title")}
           </h3>
           <p className="text-xs text-slate-400 leading-relaxed">
-            Receive full payment immediately upon successful credential handover. Zero chargeback risk.
+            {t("sell.step3Desc")}
           </p>
         </div>
       </div>
@@ -106,32 +117,32 @@ export default function SellAccountPage() {
           <div className="space-y-4">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-purple-200 text-xs font-bold">
               <Calculator className="w-3.5 h-3.5 text-[#00f2fe]" />
-              <span>Instant Valuation Estimator</span>
+              <span>{t("sell.calculatorTitle")}</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-extrabold">
-              How Much Is Your Account Worth?
+              {t("sell.calculatorTitle")}
             </h2>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Use our real-time estimation model based on recent completed transactions on Zyren Store.
+              {t("sell.calculatorDesc")}
             </p>
 
             <div className="space-y-3 pt-2">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Rank Tier</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">{t("sell.rankTier")}</label>
                 <select
                   value={calcRank}
                   onChange={(e) => setCalcRank(e.target.value)}
                   className="w-full px-4 py-2 rounded-xl text-xs bg-[#131320] border border-[#242438] text-white focus:outline-none"
                 >
-                  <option value="Mythical Glory" className="bg-[#131320]">Mythical Glory / Immortal</option>
-                  <option value="Mythic" className="bg-[#131320]">Mythic</option>
-                  <option value="Legend" className="bg-[#131320]">Legend</option>
-                  <option value="Epic" className="bg-[#131320]">Epic & Below</option>
+                  <option value="Mythical Glory" className="bg-[#131320]">{translateRank("Mythical Glory")}</option>
+                  <option value="Mythic" className="bg-[#131320]">{translateRank("Mythic")}</option>
+                  <option value="Legend" className="bg-[#131320]">{translateRank("Legend")}</option>
+                  <option value="Epic" className="bg-[#131320]">{translateRank("Epic")}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Total Skins: {calcSkins}</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">{t("sell.totalSkins")}: {calcSkins}</label>
                 <input
                   type="range"
                   min="50"
@@ -144,7 +155,7 @@ export default function SellAccountPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Legend / Prime Skins: {calcLegends}</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">{t("sell.collectorSkins")}: {calcLegends}</label>
                 <input
                   type="range"
                   min="0"
@@ -159,13 +170,13 @@ export default function SellAccountPage() {
 
           <div className="bg-[#0b0b14]/90 backdrop-blur-md p-6 rounded-3xl border border-[#222238] text-center space-y-4 shadow-xl">
             <p className="text-xs uppercase font-extrabold tracking-wider text-slate-400">
-              Estimated Market Value
+              {t("sell.estimatedValue")}
             </p>
             <div className="text-3xl sm:text-4xl font-black text-[#00f2fe] drop-shadow-[0_0_15px_rgba(0,242,254,0.3)]">
               {formatINR(estimate.low)} - {formatINR(estimate.high)}
             </div>
             <p className="text-[11px] text-slate-400">
-              Final valuation is determined based on rare collector skins, win rates, and emblem max levels.
+              {t("sell.valuationNote")}
             </p>
 
             <button
@@ -174,7 +185,7 @@ export default function SellAccountPage() {
               className="w-full py-3.5 px-6 rounded-xl bg-[#7c5cfc] hover:bg-[#6b47fc] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition shadow-[0_0_20px_rgba(124,92,252,0.4)]"
             >
               <MessageCircle className="w-4 h-4 fill-white" />
-              <span>Submit Account on WhatsApp</span>
+              <span>{t("sell.whatsappBtn")}</span>
             </button>
           </div>
         </div>

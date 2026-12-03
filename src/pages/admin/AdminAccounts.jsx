@@ -18,6 +18,7 @@ import {
 import { useData } from "../../context/DataContext";
 import { uploadImageToCloudinary } from "../../services/cloudinary";
 import { formatINR, formatUSD } from "../../utils/formatters";
+import { getCollectorIconPath, getCollectorLevelName } from "../../utils/collectorIcons";
 import ReceiptModal from "../../components/receipt/ReceiptModal";
 import toast from "react-hot-toast";
 
@@ -36,14 +37,11 @@ export default function AdminAccounts() {
   // Form states
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("Mega Collector");
+  const [collectorLevel, setCollectorLevel] = useState("Mega Collector");
   const [priceINR, setPriceINR] = useState(15000);
+  const [costPriceINR, setCostPriceINR] = useState("");
   const [priceUSD, setPriceUSD] = useState(180);
   const [totalSkins, setTotalSkins] = useState(300);
-  const [totalHeroes, setTotalHeroes] = useState(100);
-  const [highestRank, setHighestRank] = useState("Mythical Glory");
-  const [level, setLevel] = useState(120);
-  const [winRate, setWinRate] = useState("65%");
-  const [emblemLevel, setEmblemLevel] = useState("Max Level 60 (All 9)");
   const [description, setDescription] = useState("");
   const [mainImageUrl, setMainImageUrl] = useState("");
   const [featured, setFeatured] = useState(false);
@@ -53,16 +51,13 @@ export default function AdminAccounts() {
     setEditingAccount(null);
     setTitle("");
     setCategory("Mega Collector");
-    setPriceINR(15000);
-    setPriceUSD(180);
-    setTotalSkins(300);
-    setTotalHeroes(100);
-    setHighestRank("Mythical Glory");
-    setLevel(120);
-    setWinRate("65%");
-    setEmblemLevel("Max Level 60 (All 9)");
+    setCollectorLevel("Mega Collector");
+    setPriceINR("");
+    setCostPriceINR("");
+    setPriceUSD("");
+    setTotalSkins("");
     setDescription("");
-    setMainImageUrl("https://images.unsplash.com/photo-1566492031773-4f4e44671857?q=80&w=800&auto=format&fit=crop");
+    setMainImageUrl("");
     setFeatured(false);
     setIsModalOpen(true);
   };
@@ -71,14 +66,11 @@ export default function AdminAccounts() {
     setEditingAccount(acc);
     setTitle(acc.title);
     setCategory(acc.category);
+    setCollectorLevel(acc.collectorLevel || getCollectorLevelName(acc) || "Mega Collector");
     setPriceINR(acc.priceINR);
+    setCostPriceINR(acc.costPriceINR !== undefined && acc.costPriceINR !== null ? String(acc.costPriceINR) : "");
     setPriceUSD(acc.priceUSD);
     setTotalSkins(acc.totalSkins);
-    setTotalHeroes(acc.totalHeroes);
-    setHighestRank(acc.highestRank);
-    setLevel(acc.level);
-    setWinRate(acc.winRate || "65%");
-    setEmblemLevel(acc.emblemLevel || "Max Level 60");
     setDescription(acc.description);
     setMainImageUrl(acc.mainImage);
     setFeatured(acc.featured || false);
@@ -92,9 +84,10 @@ export default function AdminAccounts() {
     try {
       const res = await uploadImageToCloudinary(file, "accounts");
       setMainImageUrl(res.url);
-      toast.success("Image uploaded!");
+      toast.success("Image uploaded to Cloudinary!");
     } catch (err) {
-      toast.error("Image upload failed");
+      console.error("Cloudinary upload failed:", err);
+      toast.error("Image upload failed: " + (err.message || "Network error"));
     } finally {
       setIsUploading(false);
     }
@@ -102,20 +95,38 @@ export default function AdminAccounts() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (!mainImageUrl) {
+      toast.error("Please upload an image or provide an image URL for the account");
+      return;
+    }
+
+    let finalImageUrl = mainImageUrl;
+    if (finalImageUrl.startsWith("data:image/")) {
+      setIsUploading(true);
+      try {
+        const res = await uploadImageToCloudinary(finalImageUrl, "accounts");
+        finalImageUrl = res.url;
+        setMainImageUrl(res.url);
+      } catch (err) {
+        toast.error("Could not upload image to Cloudinary: " + err.message);
+        setIsUploading(false);
+        return;
+      }
+      setIsUploading(false);
+    }
+
     const accountData = {
       title,
       category,
-      priceINR: Number(priceINR),
-      priceUSD: Number(priceUSD),
-      totalSkins: Number(totalSkins),
-      totalHeroes: Number(totalHeroes),
-      highestRank,
-      level: Number(level),
-      winRate,
-      emblemLevel,
+      collectorLevel: collectorLevel === "None" ? "" : collectorLevel,
+      priceINR: Number(priceINR) || 0,
+      costPriceINR: costPriceINR !== "" ? Number(costPriceINR) : 0,
+      priceUSD: Number(priceUSD) || 0,
+      totalSkins: Number(totalSkins) || 0,
       description,
-      mainImage: mainImageUrl,
-      galleryImages: [mainImageUrl],
+      mainImage: finalImageUrl,
+      galleryImages: [finalImageUrl],
       featured,
     };
 
@@ -192,8 +203,134 @@ export default function AdminAccounts() {
         </div>
       </div>
 
-      {/* Accounts Table */}
-      <div className="bg-[#0e0e18] rounded-3xl border border-[#1b1b2a] shadow-card overflow-hidden">
+      {/* Mobile Accounts Card View (Visible on < md) */}
+      <div className="md:hidden space-y-3">
+        {filtered.length === 0 ? (
+          <div className="p-8 text-center text-slate-400 bg-[#0e0e18] rounded-2xl border border-[#1b1b2a]">
+            No accounts match your criteria.
+          </div>
+        ) : (
+          filtered.map((acc) => (
+            <div
+              key={acc.id}
+              className="p-3.5 rounded-2xl bg-[#0e0e18] border border-[#1b1b2a] shadow-card space-y-3"
+            >
+              <div className="flex items-start gap-3">
+                <img
+                  src={acc.mainImage}
+                  alt=""
+                  className="w-16 h-14 object-cover rounded-xl border border-[#222238] shrink-0"
+                />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-extrabold text-xs text-white truncate block">
+                      {acc.title}
+                    </span>
+                    <span
+                      className={`shrink-0 px-2 py-0.5 rounded-full text-[9px] font-bold ${
+                        acc.status === "available"
+                          ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                          : "bg-rose-500/15 text-rose-400 border border-rose-500/30"
+                      }`}
+                    >
+                      {acc.status === "available" ? "Available" : "Sold"}
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-slate-500 font-mono mt-0.5">ID: {acc.id}</p>
+                  <div className="flex items-baseline gap-1.5 mt-1">
+                    <span className="text-xs font-black text-white">{formatINR(acc.priceINR)}</span>
+                    <span className="text-[10px] text-slate-400">≈ {formatUSD(acc.priceUSD)}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Badges / Stats Row */}
+              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#1b1b2a] text-[11px] text-slate-300">
+                <div className="flex items-center gap-1.5 truncate">
+                  {getCollectorIconPath(acc) && (
+                    <img
+                      src={getCollectorIconPath(acc)}
+                      alt=""
+                      className="w-3.5 h-3.5 object-contain shrink-0"
+                    />
+                  )}
+                  <span className="truncate text-[#a78bfa] font-semibold">{acc.category}</span>
+                </div>
+                <div className="text-slate-400 text-right">
+                  <span className="font-bold text-slate-200">{acc.totalSkins}</span> Skins
+                </div>
+              </div>
+
+              {/* Action Buttons Row */}
+              <div className="flex items-center justify-between pt-2.5 border-t border-[#1b1b2a] gap-1.5">
+                <button
+                  onClick={() => setReceiptTargetAccount(acc)}
+                  className="flex-1 py-1.5 px-2 rounded-xl bg-[#7c5cfc]/15 text-[#7c5cfc] border border-[#7c5cfc]/30 hover:bg-[#7c5cfc]/25 text-[11px] font-bold flex items-center justify-center gap-1"
+                  title="Generate Receipt"
+                >
+                  <Receipt className="w-3.5 h-3.5" />
+                  <span>Receipt</span>
+                </button>
+
+                <button
+                  onClick={() => toggleFeatured(acc.id)}
+                  className={`p-2 rounded-xl transition ${
+                    acc.featured
+                      ? "bg-amber-500/20 text-amber-400 border border-amber-500/40"
+                      : "text-slate-400 bg-[#131320] border border-[#222238]"
+                  }`}
+                  title={acc.featured ? "Featured" : "Not Featured"}
+                >
+                  <Star className="w-3.5 h-3.5" />
+                </button>
+
+                {acc.status === "available" ? (
+                  <button
+                    onClick={() => markAccountAsSold(acc.id)}
+                    className="py-1.5 px-2.5 rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/30 text-[11px] font-bold flex items-center gap-1"
+                    title="Mark as Sold"
+                  >
+                    <XCircle className="w-3.5 h-3.5" />
+                    <span>Sold</span>
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => restoreAccount(acc.id)}
+                    className="py-1.5 px-2.5 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-[11px] font-bold flex items-center gap-1"
+                    title="Restore to Available"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Available</span>
+                  </button>
+                )}
+
+                <button
+                  onClick={() => openEditModal(acc)}
+                  className="p-2 rounded-xl text-slate-400 bg-[#131320] border border-[#222238] hover:text-[#7c5cfc]"
+                  title="Edit Account"
+                >
+                  <Edit2 className="w-3.5 h-3.5" />
+                </button>
+
+                <button
+                  onClick={() => {
+                    if (window.confirm(`Delete ${acc.title}?`)) {
+                      deleteAccount(acc.id);
+                    }
+                  }}
+                  className="p-2 rounded-xl text-slate-400 bg-[#131320] border border-[#222238] hover:text-rose-500"
+                  title="Delete Account"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Desktop Accounts Table (Hidden on < md) */}
+      <div className="hidden md:block bg-[#0e0e18] rounded-3xl border border-[#1b1b2a] shadow-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-[#111120] text-slate-400 uppercase font-black border-b border-[#1b1b2a] text-[10px] tracking-wider">
@@ -226,13 +363,29 @@ export default function AdminAccounts() {
                   </td>
 
                   <td className="p-4">
-                    <span className="font-bold text-[#7c5cfc] block">{acc.category}</span>
-                    <span className="text-slate-400">{acc.highestRank}</span>
+                    <div className="flex items-center gap-2">
+                      {getCollectorIconPath(acc) && (
+                        <img
+                          src={getCollectorIconPath(acc)}
+                          alt=""
+                          className="w-7 h-7 object-contain shrink-0 drop-shadow-[0_0_8px_rgba(124,92,252,0.5)]"
+                          title={acc.collectorLevel || getCollectorLevelName(acc) || acc.category}
+                        />
+                      )}
+                      <div>
+                        <span className="font-bold text-[#7c5cfc] block">{acc.category}</span>
+                        {acc.collectorLevel && acc.collectorLevel !== acc.category && (
+                          <span className="text-[10px] text-slate-400 block">{acc.collectorLevel}</span>
+                        )}
+                      </div>
+                    </div>
                   </td>
 
                   <td className="p-4 text-slate-300">
-                    <div>{acc.totalSkins} Skins | {acc.totalHeroes} Heroes</div>
-                    <span className="text-[10px] text-slate-500">Lv. {acc.level}</span>
+                    <div className="flex items-center gap-1.5">
+                      <img src="/skins-icon.png" alt="" className="w-4 h-4 object-contain inline-block" />
+                      <span className="font-semibold text-white">{acc.totalSkins} Skins</span>
+                    </div>
                   </td>
 
                   <td className="p-4">
@@ -240,6 +393,11 @@ export default function AdminAccounts() {
                       {formatINR(acc.priceINR)}
                     </span>
                     <span className="text-[10px] text-slate-400">≈ {formatUSD(acc.priceUSD)}</span>
+                    {Number(acc.costPriceINR) > 0 && (
+                      <span className="text-[10px] text-emerald-400 font-semibold block mt-0.5">
+                        Cost: {formatINR(acc.costPriceINR)} | Profit: +{formatINR(Number(acc.priceINR) - Number(acc.costPriceINR))}
+                      </span>
+                    )}
                   </td>
 
                   <td className="p-4">
@@ -327,8 +485,8 @@ export default function AdminAccounts() {
 
       {/* Add / Edit Account Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-[#0e0e18] w-full max-w-2xl rounded-3xl border border-[#1b1b2a] shadow-2xl p-6 sm:p-8 space-y-4 my-8 animate-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-[#0e0e18] w-full max-w-2xl rounded-2xl sm:rounded-3xl border border-[#1b1b2a] shadow-2xl p-4 sm:p-8 space-y-4 my-4 sm:my-8 animate-in zoom-in-95 duration-150 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-[#1b1b2a]">
               <h3 className="font-black text-lg text-white">
                 {editingAccount ? "Edit MLBB Account" : "Add New MLBB Listing"}
@@ -342,24 +500,29 @@ export default function AdminAccounts() {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-400 mb-1">Title</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Mega Collector Account"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-[#131320] border border-[#222238] text-white focus:outline-none focus:border-[#7c5cfc]"
-                  />
-                </div>
+              <div>
+                <label className="block text-xs font-bold uppercase text-slate-400 mb-1">Title</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Mega Collector Account"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="w-full px-3 py-2 text-xs rounded-xl bg-[#131320] border border-[#222238] text-white focus:outline-none focus:border-[#7c5cfc]"
+                />
+              </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold uppercase text-slate-400 mb-1">Category</label>
                   <select
                     value={category}
-                    onChange={(e) => setCategory(e.target.value)}
+                    onChange={(e) => {
+                      setCategory(e.target.value);
+                      if (["Universal Collector", "World Collector", "Mega Collector", "Exalted Collector", "Renowned Collector", "Expert Collector"].includes(e.target.value)) {
+                        setCollectorLevel(e.target.value);
+                      }
+                    }}
                     className="w-full px-3 py-2 text-xs rounded-xl bg-[#131320] border border-[#222238] text-white focus:outline-none focus:border-[#7c5cfc]"
                   >
                     {categories.filter((c) => c !== "All Accounts").map((c) => (
@@ -367,90 +530,115 @@ export default function AdminAccounts() {
                     ))}
                   </select>
                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-400 mb-1">Price (INR)</label>
-                  <input
-                    type="number"
-                    required
-                    value={priceINR}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      setPriceINR(val);
-                      setPriceUSD(Math.round(val * 0.012));
-                    }}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-[#131320] border border-[#222238] text-white focus:outline-none focus:border-[#7c5cfc]"
-                  />
-                </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase text-slate-400 mb-1">Price (USD)</label>
-                  <input
-                    type="number"
-                    required
-                    value={priceUSD}
-                    onChange={(e) => setPriceUSD(Number(e.target.value))}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-[#131320] border border-[#222238] text-white focus:outline-none focus:border-[#7c5cfc]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-400 mb-1">Skins</label>
-                  <input
-                    type="number"
-                    required
-                    value={totalSkins}
-                    onChange={(e) => setTotalSkins(Number(e.target.value))}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-[#131320] border border-[#222238] text-white focus:outline-none focus:border-[#7c5cfc]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-400 mb-1">Heroes</label>
-                  <input
-                    type="number"
-                    required
-                    value={totalHeroes}
-                    onChange={(e) => setTotalHeroes(Number(e.target.value))}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-[#131320] border border-[#222238] text-white focus:outline-none focus:border-[#7c5cfc]"
-                  />
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-bold uppercase text-slate-400">Collector Level</label>
+                    {getCollectorIconPath(collectorLevel) && (
+                      <span className="flex items-center gap-1.5 text-[11px] font-bold text-[#c4b5fd]">
+                        <img
+                          src={getCollectorIconPath(collectorLevel)}
+                          alt=""
+                          className="w-4 h-4 object-contain inline-block drop-shadow-[0_0_6px_rgba(124,92,252,0.6)]"
+                        />
+                        <span className="hidden sm:inline">{collectorLevel}</span>
+                      </span>
+                    )}
+                  </div>
+                  <select
+                    value={collectorLevel}
+                    onChange={(e) => setCollectorLevel(e.target.value)}
+                    className="w-full px-3 py-2 text-xs rounded-xl bg-[#131320] border border-[#222238] text-white focus:outline-none focus:border-[#7c5cfc] cursor-pointer"
+                  >
+                    <option value="Universal Collector">Universal Collector</option>
+                    <option value="World Collector">World Collector</option>
+                    <option value="Mega Collector">Mega Collector</option>
+                    <option value="Exalted Collector">Exalted Collector</option>
+                    <option value="Renowned Collector">Renowned Collector</option>
+                    <option value="Expert Collector">Expert Collector</option>
+                    <option value="None">None / Standard Account</option>
+                  </select>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-400 mb-1">Rank</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Mythical Glory"
-                    value={highestRank}
-                    onChange={(e) => setHighestRank(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-[#131320] border border-[#222238] text-white focus:outline-none focus:border-[#7c5cfc]"
-                  />
+              {/* Pricing, Cost & Automated Profit Calculation */}
+              <div className="p-3.5 rounded-2xl bg-[#0d0d1a] border border-[#222238] space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                  <span className="text-xs font-bold uppercase text-slate-300 flex items-center gap-1.5">
+                    💰 Pricing & Profit Calculation
+                  </span>
+                  {Number(priceINR) > 0 && Number(costPriceINR) > 0 && (
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                      Est. Profit: +{formatINR(Number(priceINR) - Number(costPriceINR))} ({(((Number(priceINR) - Number(costPriceINR)) / Number(priceINR)) * 100).toFixed(1)}% margin)
+                    </span>
+                  )}
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-400 mb-1">Level</label>
-                  <input
-                    type="number"
-                    value={level}
-                    onChange={(e) => setLevel(Number(e.target.value))}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-[#131320] border border-[#222238] text-white focus:outline-none focus:border-[#7c5cfc]"
-                  />
-                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-400 mb-1">
+                      Selling Price (INR) <span className="text-rose-400">*</span>
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      placeholder="e.g. 15000"
+                      required
+                      value={priceINR}
+                      onChange={(e) => setPriceINR(e.target.value)}
+                      className="w-full px-3 py-2 text-xs rounded-xl bg-[#131320] border border-[#222238] text-white focus:outline-none focus:border-[#7c5cfc]"
+                    />
+                  </div>
 
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-400 mb-1">Win Rate</label>
-                  <input
-                    type="text"
-                    value={winRate}
-                    onChange={(e) => setWinRate(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-[#131320] border border-[#222238] text-white focus:outline-none focus:border-[#7c5cfc]"
-                  />
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-400 mb-1">
+                      Buying / Cost Price (INR)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      placeholder="e.g. 11000 (Purchase Cost)"
+                      value={costPriceINR}
+                      onChange={(e) => setCostPriceINR(e.target.value)}
+                      className="w-full px-3 py-2 text-xs rounded-xl bg-[#131320] border border-[#222238] text-white focus:outline-none focus:border-[#7c5cfc]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-400 mb-1">
+                      Selling Price (USD) <span className="text-rose-400">*</span>
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      placeholder="e.g. 180"
+                      required
+                      value={priceUSD}
+                      onChange={(e) => setPriceUSD(e.target.value)}
+                      className="w-full px-3 py-2 text-xs rounded-xl bg-[#131320] border border-[#222238] text-white focus:outline-none focus:border-[#7c5cfc]"
+                    />
+                  </div>
                 </div>
+              </div>
+
+              {/* Skins */}
+              <div>
+                <div className="flex items-center gap-1.5 mb-1">
+                  <label className="block text-xs font-bold uppercase text-slate-400">Total Skins</label>
+                  <img src="/skins-icon.png" alt="" className="w-3.5 h-3.5 object-contain" />
+                </div>
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="e.g. 300"
+                  required
+                  value={totalSkins}
+                  onChange={(e) => setTotalSkins(e.target.value)}
+                  className="w-full px-3 py-2 text-xs rounded-xl bg-[#131320] border border-[#222238] text-white focus:outline-none focus:border-[#7c5cfc]"
+                />
               </div>
 
               {/* Main Image Upload (Cloudinary) */}
@@ -465,7 +653,7 @@ export default function AdminAccounts() {
                     onChange={handleImageFile}
                     className="text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-black file:bg-[#7c5cfc]/20 file:text-[#7c5cfc] hover:file:bg-[#7c5cfc]/30 cursor-pointer"
                   />
-                  {isUploading && <span className="text-xs text-[#7c5cfc] animate-pulse font-bold">Uploading...</span>}
+                  {isUploading && <span className="text-xs text-[#7c5cfc] animate-pulse font-bold">☁️ Uploading to Cloudinary...</span>}
                 </div>
                 <input
                   type="text"
@@ -474,6 +662,26 @@ export default function AdminAccounts() {
                   onChange={(e) => setMainImageUrl(e.target.value)}
                   className="w-full mt-2 px-3 py-1.5 text-xs rounded-xl bg-[#131320] border border-[#222238] text-white focus:outline-none focus:border-[#7c5cfc]"
                 />
+                {mainImageUrl && (
+                  <div className="mt-2 flex items-center gap-3 p-2 bg-[#131320] border border-[#222238] rounded-xl">
+                    <img
+                      src={mainImageUrl}
+                      alt="Account Preview"
+                      className="w-12 h-12 object-cover rounded-lg border border-[#2d2d48]"
+                      onError={(e) => { e.target.style.display = "none"; }}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <span className={`inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        mainImageUrl.includes("cloudinary.com") 
+                          ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30" 
+                          : "bg-purple-500/20 text-purple-400 border border-purple-500/30"
+                      }`}>
+                        {mainImageUrl.includes("cloudinary.com") ? "☁️ Cloudinary Hosted (Permanent)" : "🔗 Image URL"}
+                      </span>
+                      <p className="text-[11px] text-slate-400 truncate mt-0.5">{mainImageUrl}</p>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div>

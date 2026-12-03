@@ -20,7 +20,7 @@ import { useAuth } from "../../context/AuthContext";
 export default function AdminLayout() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { currentUser, isAdmin, switchDemoRole } = useAuth();
+  const { currentUser, isAdmin } = useAuth();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   // Security check: if not admin, show unauthorized screen
@@ -33,15 +33,15 @@ export default function AdminLayout() {
           </div>
           <h2 className="text-2xl font-black text-white">Admin Access Restricted</h2>
           <p className="text-xs text-slate-400 leading-relaxed">
-            You must be an authorized Administrator to access the Zyren Store control panel.
+            You must be logged in as an authorized Administrator (<span className="text-white font-mono">anupsk770@gmail.com</span> / <span className="text-white font-mono">rohitsaha4868@gmail.com</span>) to access the Zyren Store control panel.
           </p>
 
           <div className="pt-2 flex flex-col gap-2">
             <button
-              onClick={() => switchDemoRole("admin")}
+              onClick={() => navigate("/login")}
               className="w-full py-2.5 px-4 rounded-full bg-[#7c5cfc] hover:bg-[#6b47f5] text-white font-black text-xs shadow-lg shadow-[#7c5cfc]/25 transition"
             >
-              Switch to Administrator Account (Demo)
+              Sign In with Admin Account
             </button>
             <button
               onClick={() => navigate("/")}
@@ -129,30 +129,49 @@ export default function AdminLayout() {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Mobile Header Bar */}
-        <header className="lg:hidden sticky top-0 z-40 bg-[#0e0e18]/90 backdrop-blur-md border-b border-[#1b1b2a] p-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
+        <header className="lg:hidden sticky top-0 z-40 bg-[#0e0e18]/95 backdrop-blur-xl border-b border-[#1b1b2a] px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between">
+          <Link to="/admin" className="flex items-center gap-2">
             <img
               src="/website logo/ZYREN STORE FINAL LOGO DESIGN.jpg (1).jpeg"
               alt="Zyren Store"
-              className="w-8 h-8 object-contain rounded-lg"
+              className="w-8 h-8 object-contain rounded-lg drop-shadow-[0_0_8px_rgba(255,42,85,0.4)]"
               onError={(e) => {
                 e.currentTarget.src = "/zyren-logo.jpeg";
               }}
             />
-            <span className="font-black text-sm text-white">Zyren Admin</span>
-          </div>
+            <div>
+              <span className="font-black text-xs sm:text-sm text-white block leading-none">
+                ZYREN ADMIN
+              </span>
+              <span className="text-[9px] text-red-500 font-bold uppercase tracking-wider">
+                Management Portal
+              </span>
+            </div>
+          </Link>
 
-          <button
-            onClick={() => setMobileNavOpen(!mobileNavOpen)}
-            className="p-1.5 rounded-lg text-slate-300 hover:bg-[#131320]"
-          >
-            {mobileNavOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
+          <div className="flex items-center gap-1.5">
+            <Link
+              to="/"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#131320] transition text-xs font-bold inline-flex items-center gap-1"
+              title="Return to Public Storefront"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Store</span>
+            </Link>
+
+            <button
+              onClick={() => setMobileNavOpen(!mobileNavOpen)}
+              className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-[#151524] transition focus:outline-none"
+              aria-label="Toggle Admin Navigation"
+            >
+              {mobileNavOpen ? <X className="w-5 h-5 text-white" /> : <Menu className="w-5 h-5 text-white" />}
+            </button>
+          </div>
         </header>
 
         {/* Mobile slide menu */}
         {mobileNavOpen && (
-          <div className="lg:hidden bg-[#0e0e18] border-b border-[#1b1b2a] p-4 space-y-1.5">
+          <div className="lg:hidden bg-[#0c0c16]/95 backdrop-blur-xl border-b border-[#1b1b2a] p-3 sm:p-4 space-y-1 shadow-2xl animate-in slide-in-from-top duration-200">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = location.pathname === item.path;
@@ -161,26 +180,31 @@ export default function AdminLayout() {
                   key={item.name}
                   to={item.path}
                   onClick={() => setMobileNavOpen(false)}
-                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold ${
-                    isActive ? "bg-[#7c5cfc] text-white shadow-md" : "text-slate-300 hover:bg-[#131320]"
+                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition ${
+                    isActive 
+                      ? "bg-[#7c5cfc] text-white shadow-lg shadow-[#7c5cfc]/30" 
+                      : "text-slate-300 hover:bg-[#131320] hover:text-white"
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
+                  <Icon className="w-4 h-4 shrink-0" />
                   <span>{item.name}</span>
                 </Link>
               );
             })}
-            <Link
-              to="/"
-              className="flex items-center gap-2 px-3 py-2 text-xs font-bold text-slate-400"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Back to Storefront</span>
-            </Link>
+            <div className="pt-2 mt-2 border-t border-[#1b1b2a]">
+              <Link
+                to="/"
+                onClick={() => setMobileNavOpen(false)}
+                className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-400 hover:text-white hover:bg-[#131320] transition"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Return to Public Storefront</span>
+              </Link>
+            </div>
           </div>
         )}
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
+        <main className="flex-1 p-3 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full overflow-x-hidden">
           <Outlet />
         </main>
       </div>

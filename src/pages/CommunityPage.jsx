@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useData } from "../context/DataContext";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
 import { uploadImageToCloudinary } from "../services/cloudinary";
 import { timeAgo } from "../utils/formatters";
 import toast from "react-hot-toast";
@@ -25,6 +26,7 @@ import toast from "react-hot-toast";
 export default function CommunityPage() {
   const { posts, createPost, upvotePost, deletePost, togglePinPost } = useData();
   const { currentUser, isAdmin } = useAuth();
+  const { t, isRTL } = useLanguage();
 
   const [activeTab, setActiveTab] = useState("latest"); // 'latest', 'trending', 'popular'
   const [selectedTag, setSelectedTag] = useState("All");
@@ -35,6 +37,7 @@ export default function CommunityPage() {
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("Discussion");
   const [content, setContent] = useState("");
+  const [guestName, setGuestName] = useState("");
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState("");
   const [isUploading, setIsUploading] = useState(false);
@@ -77,10 +80,6 @@ export default function CommunityPage() {
 
   const handleCreatePost = async (e) => {
     e.preventDefault();
-    if (!currentUser) {
-      toast.error("Please sign in to publish a community post.");
-      return;
-    }
     if (!title.trim() || !content.trim()) {
       toast.error("Please provide both title and content.");
       return;
@@ -91,18 +90,26 @@ export default function CommunityPage() {
 
     try {
       if (imageFile) {
+        toast.loading("Uploading image to Cloudinary...", { id: "post-upload" });
         const uploadResult = await uploadImageToCloudinary(imageFile, "community");
         uploadedImageUrl = uploadResult.url;
+        toast.dismiss("post-upload");
       }
 
-      createPost({
-        title,
-        content,
+      const effectiveAuthorName = currentUser?.displayName || guestName.trim() || "Community Gamer";
+      const effectiveRole = currentUser?.role === "admin" ? "Administrator" : "Member";
+      const effectiveAvatar = currentUser?.photoURL || "/USER PFP/pfp 1.jpg";
+
+      await createPost({
+        title: title.trim(),
+        content: content.trim(),
         category,
         image: uploadedImageUrl,
-        authorName: currentUser.displayName || "Gamer",
-        authorRole: currentUser.role === "admin" ? "Administrator" : "Member",
-        authorAvatar: currentUser.photoURL || `https://api.dicebear.com/7.x/bottts/svg?seed=${currentUser.email}`,
+        authorName: effectiveAuthorName,
+        authorRole: effectiveRole,
+        authorAvatar: effectiveAvatar,
+        authorUid: currentUser?.uid || "guest",
+        authorEmail: currentUser?.email || "",
       });
 
       // Reset
@@ -110,10 +117,12 @@ export default function CommunityPage() {
       setContent("");
       setImageFile(null);
       setImagePreview("");
+      setGuestName("");
       setIsCreateModalOpen(false);
     } catch (err) {
       console.error("Create post error:", err);
-      toast.error("Failed to post");
+      toast.dismiss("post-upload");
+      toast.error("Failed to post: " + (err.message || "Unknown error"));
     } finally {
       setIsUploading(false);
     }
@@ -126,28 +135,22 @@ export default function CommunityPage() {
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#7c5cfc]/10 border border-[#7c5cfc]/20 text-[#7c5cfc] text-xs font-bold uppercase tracking-wider mb-2">
             <Users className="w-3.5 h-3.5" />
-            <span>Gaming Community</span>
+            <span>{t("nav.community")}</span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-            MLBB Community Hub
+            {t("community.title")}
           </h1>
           <p className="text-sm text-slate-400 mt-1 max-w-xl">
-            Discuss hero metas, review purchased accounts, ask questions, and chat with fellow Mobile Legends players.
+            {t("community.subtitle")}
           </p>
         </div>
 
         <button
-          onClick={() => {
-            if (!currentUser) {
-              toast.error("Please sign in to create a post");
-              return;
-            }
-            setIsCreateModalOpen(true);
-          }}
+          onClick={() => setIsCreateModalOpen(true)}
           className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#7c5cfc] hover:bg-[#6b47f5] text-white text-xs sm:text-sm font-black shadow-lg shadow-[#7c5cfc]/25 transition transform hover:-translate-y-0.5 shrink-0"
         >
           <Plus className="w-4 h-4" />
-          <span>Create New Post</span>
+          <span>{t("community.createNewPost")}</span>
         </button>
       </div>
 
@@ -241,7 +244,7 @@ export default function CommunityPage() {
               <div className="flex items-center justify-between gap-3 mb-3">
                 <div className="flex items-center gap-2.5">
                   <img
-                    src={post.authorAvatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${post.authorName}`}
+                    src={post.authorAvatar || "/USER PFP/pfp 1.jpg"}
                     alt={post.authorName}
                     className="w-8 h-8 rounded-full object-cover border border-[#7c5cfc]/30 shadow-sm"
                   />
@@ -380,6 +383,40 @@ export default function CommunityPage() {
             </div>
 
             <form onSubmit={handleCreatePost} className="space-y-4">
+              {!currentUser ? (
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-400 mb-1">
+                    Your Name / Gamer Tag
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. MythicPlayer99 or Gamer"
+                    value={guestName}
+                    onChange={(e) => setGuestName(e.target.value)}
+                    className="w-full px-4 py-2.5 text-xs rounded-xl bg-[#131320] border border-[#222238] text-white placeholder-slate-500 focus:outline-none focus:border-[#7c5cfc]"
+                  />
+                  <p className="text-[10px] text-slate-500 mt-1">
+                    Posting as community member. Or <Link to="/login" className="text-[#7c5cfc] hover:underline font-bold">Sign In</Link> to use your verified account.
+                  </p>
+                </div>
+              ) : (
+                <div className="flex items-center gap-3 p-3 rounded-2xl bg-[#131320] border border-[#222238]">
+                  <img
+                    src={currentUser.photoURL || "/USER PFP/pfp 1.jpg"}
+                    alt="avatar"
+                    className="w-8 h-8 rounded-full border border-[#7c5cfc]/30"
+                  />
+                  <div>
+                    <span className="text-xs font-bold text-white block">
+                      Posting as {currentUser.displayName || "Gamer"}
+                    </span>
+                    <span className="text-[10px] text-[#7c5cfc] font-semibold">
+                      {currentUser.role === "admin" ? "Official Administrator" : "Verified Member"}
+                    </span>
+                  </div>
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-bold uppercase text-slate-400 mb-1">
                   Category
@@ -427,7 +464,7 @@ export default function CommunityPage() {
 
               <div>
                 <label className="block text-xs font-bold uppercase text-slate-400 mb-1">
-                  Optional Image (Screenshot / Skin / Logo)
+                  Optional Image (Cloudinary Hosted)
                 </label>
                 <input
                   type="file"
@@ -435,6 +472,10 @@ export default function CommunityPage() {
                   onChange={handleImageChange}
                   className="w-full text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-bold file:bg-[#7c5cfc]/20 file:text-[#7c5cfc] hover:file:bg-[#7c5cfc]/30 cursor-pointer"
                 />
+                <div className="flex items-center justify-between text-[11px] text-slate-500 mt-1">
+                  <span>Powered by Cloudinary CDN storage</span>
+                  {imageFile && <span className="text-[#7c5cfc] font-bold">{(imageFile.size / 1024).toFixed(1)} KB</span>}
+                </div>
                 {imagePreview && (
                   <div className="mt-2 relative w-24 h-24 rounded-xl overflow-hidden border border-[#222238]">
                     <img src={imagePreview} alt="preview" className="w-full h-full object-cover" />
@@ -463,9 +504,16 @@ export default function CommunityPage() {
                 <button
                   type="submit"
                   disabled={isUploading}
-                  className="px-6 py-2 rounded-full bg-[#7c5cfc] hover:bg-[#6b47f5] text-white text-xs font-black shadow-lg shadow-[#7c5cfc]/25 transition disabled:opacity-50"
+                  className="px-6 py-2.5 rounded-full bg-[#7c5cfc] hover:bg-[#6b47f5] text-white text-xs font-black shadow-lg shadow-[#7c5cfc]/25 transition disabled:opacity-50 flex items-center gap-2"
                 >
-                  {isUploading ? "Publishing..." : "Post to Community"}
+                  {isUploading ? (
+                    <>
+                      <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <span>Uploading & Publishing...</span>
+                    </>
+                  ) : (
+                    <span>Post to Community</span>
+                  )}
                 </button>
               </div>
             </form>

@@ -16,24 +16,24 @@ import {
   Zap
 } from "lucide-react";
 import { useData } from "../context/DataContext";
+import { useLanguage } from "../context/LanguageContext";
 import AccountCard from "../components/accounts/AccountCard";
 import { formatINR } from "../utils/formatters";
+import { getCollectorIconPath } from "../utils/collectorIcons";
 
 export default function AccountsPage() {
-  const { accounts, categories } = useData();
+  const { accounts, categories, settings } = useData();
+  const { t, translateCategory, translateRank, isRTL } = useLanguage();
 
   // Filter States
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All Accounts");
-  const [selectedRank, setSelectedRank] = useState("All");
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [minSkins, setMinSkins] = useState(0);
   const [statusFilter, setStatusFilter] = useState("available");
   const [sortBy, setSortBy] = useState("newest");
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
-
-  const ranksList = ["All", "Mythical Glory", "Mythic", "Legend", "Epic"];
 
   // Filter logic
   const filteredAccounts = useMemo(() => {
@@ -43,20 +43,14 @@ export default function AccountsPage() {
         const term = searchTerm.toLowerCase();
         const matchesTitle = account.title?.toLowerCase().includes(term);
         const matchesCategory = account.category?.toLowerCase().includes(term);
-        const matchesRank = account.highestRank?.toLowerCase().includes(term);
         const matchesDesc = account.description?.toLowerCase().includes(term);
-        if (!matchesTitle && !matchesCategory && !matchesRank && !matchesDesc) {
+        if (!matchesTitle && !matchesCategory && !matchesDesc) {
           return false;
         }
       }
 
       // Category
       if (selectedCategory !== "All Accounts" && account.category !== selectedCategory) {
-        return false;
-      }
-
-      // Rank
-      if (selectedRank !== "All" && !account.highestRank?.toLowerCase().includes(selectedRank.toLowerCase())) {
         return false;
       }
 
@@ -78,12 +72,11 @@ export default function AccountsPage() {
       if (sortBy === "skins-desc") return (b.totalSkins || 0) - (a.totalSkins || 0);
       return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
     });
-  }, [accounts, searchTerm, selectedCategory, selectedRank, minPrice, maxPrice, minSkins, statusFilter, sortBy]);
+  }, [accounts, searchTerm, selectedCategory, minPrice, maxPrice, minSkins, statusFilter, sortBy]);
 
   const resetFilters = () => {
     setSearchTerm("");
     setSelectedCategory("All Accounts");
-    setSelectedRank("All");
     setMinPrice("");
     setMaxPrice("");
     setMinSkins(0);
@@ -97,13 +90,13 @@ export default function AccountsPage() {
       <div className="mb-6">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#121220] border border-[#232338] text-xs font-bold text-[#00f2fe] uppercase tracking-wider mb-2">
           <ShoppingBag className="w-3.5 h-3.5" />
-          <span>Verified Marketplace</span>
+          <span>{t("common.verifiedEscrow")}</span>
         </div>
         <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-          Accounts for Sale
+          {t("accounts.title")}
         </h1>
         <p className="text-sm text-slate-400 mt-1 max-w-2xl">
-          Browse verified Mobile Legends accounts. Guaranteed clean bindings, instant WhatsApp escrow, and member discounts up to 20%.
+          {t("accounts.subtitle")}
         </p>
       </div>
 
@@ -121,13 +114,13 @@ export default function AccountsPage() {
             </div>
             <div>
               <p className="text-[10px] font-black uppercase tracking-widest text-[#7c5cfc] mb-0.5">
-                Sell with Zyren
+                {t("accounts.sellBannerBadge")}
               </p>
               <h2 className="text-base sm:text-lg font-black text-white leading-tight">
-                Want to sell your account?
+                {t("accounts.sellBannerTitle")}
               </h2>
               <p className="text-xs text-slate-400 mt-0.5">
-                Get the best price, fast payment & safe escrow — submit in minutes.
+                {t("accounts.sellBannerDesc")}
               </p>
             </div>
           </div>
@@ -136,9 +129,9 @@ export default function AccountsPage() {
           <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto shrink-0">
             {/* Quick perks */}
             <div className="hidden md:flex flex-col gap-1.5 text-[11px] text-slate-400">
-              <span className="flex items-center gap-1.5"><Zap className="w-3 h-3 text-amber-400" /> Instant Payment</span>
-              <span className="flex items-center gap-1.5"><ShieldCheck className="w-3 h-3 text-emerald-400" /> Safe Escrow</span>
-              <span className="flex items-center gap-1.5"><TrendingUp className="w-3 h-3 text-[#7c5cfc]" /> Best Market Rates</span>
+              <span className="flex items-center gap-1.5"><Zap className="w-3 h-3 text-amber-400" /> {t("accounts.instantPayment")}</span>
+              <span className="flex items-center gap-1.5"><ShieldCheck className="w-3 h-3 text-emerald-400" /> {t("accounts.safeEscrow")}</span>
+              <span className="flex items-center gap-1.5"><TrendingUp className="w-3 h-3 text-[#7c5cfc]" /> {t("accounts.bestMarketRates")}</span>
             </div>
 
             <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -147,17 +140,17 @@ export default function AccountsPage() {
                 className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#7c5cfc] to-[#916eff] hover:from-[#6b47fc] hover:to-[#7c5cfc] text-white text-xs font-black tracking-wide shadow-[0_0_16px_rgba(124,92,252,0.4)] transition whitespace-nowrap"
               >
                 <Tag className="w-3.5 h-3.5" />
-                Sell My Account
-                <ChevronRight className="w-3.5 h-3.5" />
+                {t("accounts.sellMyAccount")}
+                <ChevronRight className="w-3.5 h-3.5 rtl:rotate-180 transition-transform" />
               </Link>
               <a
-                href="https://wa.me/919876543210?text=Hi%20Zyren%20Store!%20I%20want%20to%20sell%20my%20MLBB%20account."
+                href={`https://wa.me/${(settings?.whatsappNumber || "917005322423").replace(/[^0-9]/g, "")}?text=Hi%20Zyren%20Store!%20I%20want%20to%20sell%20my%20MLBB%20account.`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#25D366]/15 border border-[#25D366]/30 hover:bg-[#25D366]/25 text-[#25D366] text-xs font-bold transition whitespace-nowrap"
               >
                 <MessageSquare className="w-3.5 h-3.5" />
-                WhatsApp
+                {t("common.whatsApp")}
               </a>
             </div>
           </div>
@@ -170,18 +163,18 @@ export default function AccountsPage() {
           
           {/* Search Box */}
           <div className="relative flex-1">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+            <Search className="w-4 h-4 absolute left-3.5 rtl:left-auto rtl:right-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
             <input
               type="text"
-              placeholder="Search by account title, hero, collector skin, or rank..."
+              placeholder={t("accounts.searchPlaceholder")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl text-xs sm:text-sm bg-[#131320] border border-[#222238] text-white focus:outline-none focus:border-[#7c5cfc] transition"
+              className="w-full pl-10 rtl:pl-4 rtl:pr-10 pr-4 py-2.5 rounded-xl text-xs sm:text-sm bg-[#131320] border border-[#222238] text-white focus:outline-none focus:border-[#7c5cfc] transition"
             />
             {searchTerm && (
               <button
                 onClick={() => setSearchTerm("")}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
+                className="absolute right-3.5 rtl:right-auto rtl:left-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -191,71 +184,63 @@ export default function AccountsPage() {
           {/* Sort Dropdown & Filter Toggle */}
           <div className="flex items-center gap-2">
             <div className="relative flex items-center">
-              <ArrowUpDown className="w-3.5 h-3.5 absolute left-3 text-slate-400 pointer-events-none" />
+              <ArrowUpDown className="w-3.5 h-3.5 absolute left-3 rtl:left-auto rtl:right-3 text-slate-400 pointer-events-none" />
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="pl-8 pr-8 py-2.5 rounded-xl text-xs font-semibold bg-[#131320] border border-[#222238] text-slate-200 focus:outline-none focus:border-[#7c5cfc] appearance-none cursor-pointer"
+                className="pl-8 rtl:pl-8 rtl:pr-8 pr-8 py-2.5 rounded-xl text-xs font-semibold bg-[#131320] border border-[#222238] text-slate-200 focus:outline-none focus:border-[#7c5cfc] appearance-none cursor-pointer"
               >
-                <option value="newest" className="bg-[#131320]">Sort: Newest First</option>
-                <option value="price-asc" className="bg-[#131320]">Price: Low to High</option>
-                <option value="price-desc" className="bg-[#131320]">Price: High to Low</option>
-                <option value="skins-desc" className="bg-[#131320]">Most Skins</option>
+                <option value="newest" className="bg-[#131320]">{t("accounts.sortNewest")}</option>
+                <option value="price-asc" className="bg-[#131320]">{t("accounts.sortPriceLow")}</option>
+                <option value="price-desc" className="bg-[#131320]">{t("accounts.sortPriceHigh")}</option>
+                <option value="skins-desc" className="bg-[#131320]">{t("accounts.sortSkins")}</option>
               </select>
             </div>
 
             <button
               onClick={() => setMobileFilterOpen(!mobileFilterOpen)}
               className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold border transition ${
-                minPrice || maxPrice || minSkins > 0 || selectedRank !== "All" || statusFilter !== "available"
+                minPrice || maxPrice || minSkins > 0 || statusFilter !== "available"
                   ? "bg-[#7c5cfc]/20 text-[#c4b5fd] border-[#7c5cfc]/50 shadow-[0_0_12px_rgba(124,92,252,0.3)]"
                   : "bg-[#131320] text-slate-300 border-[#222238] hover:text-white hover:bg-[#1a1a2a]"
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>Filters</span>
+              <span>{t("accounts.filterCategory")}</span>
             </button>
           </div>
         </div>
 
         {/* Category Pills Slider */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-1 no-scrollbar">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setSelectedCategory(cat)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all ${
-                selectedCategory === cat
-                  ? "bg-[#7c5cfc] text-white shadow-[0_0_15px_rgba(124,92,252,0.4)]"
-                  : "bg-[#131320] text-slate-400 hover:text-white hover:bg-[#181828]"
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
+          {categories.map((cat) => {
+            const catIcon = getCollectorIconPath(cat);
+            return (
+              <button
+                key={cat}
+                onClick={() => setSelectedCategory(cat)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all ${
+                  selectedCategory === cat
+                    ? "bg-[#7c5cfc] text-white shadow-[0_0_15px_rgba(124,92,252,0.4)]"
+                    : "bg-[#131320] text-slate-400 hover:text-white hover:bg-[#181828]"
+                }`}
+              >
+                {catIcon && (
+                  <img
+                    src={catIcon}
+                    alt=""
+                    className="w-3.5 h-3.5 object-contain shrink-0 drop-shadow-[0_0_4px_rgba(124,92,252,0.6)]"
+                  />
+                )}
+                <span>{translateCategory(cat)}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Expanded Filter Panel */}
         {mobileFilterOpen && (
-          <div className="pt-4 border-t border-[#1c1c2e] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-in slide-in-from-top-2 duration-150">
-            {/* Rank Filter */}
-            <div>
-              <label className="block text-[11px] font-bold uppercase text-slate-400 mb-1.5">
-                Highest Rank
-              </label>
-              <select
-                value={selectedRank}
-                onChange={(e) => setSelectedRank(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl text-xs bg-[#131320] border border-[#222238] text-slate-200 focus:outline-none focus:border-[#7c5cfc]"
-              >
-                {ranksList.map((r) => (
-                  <option key={r} value={r} className="bg-[#131320]">
-                    {r}
-                  </option>
-                ))}
-              </select>
-            </div>
-
+          <div className="pt-4 border-t border-[#1c1c2e] grid grid-cols-1 sm:grid-cols-3 gap-4 animate-in slide-in-from-top-2 duration-150">
             {/* Price Range */}
             <div>
               <label className="block text-[11px] font-bold uppercase text-slate-400 mb-1.5">

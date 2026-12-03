@@ -127,7 +127,7 @@ export default function TopUpPage() {
       totalSkins: selectedPack.diamondsDesc,
       totalHeroes: `Server: ${selectedGame.region}`,
       buyerName: verifiedIgn || `User ${userId}`,
-      buyerEmail: "customer@topup.mlbbhaven.com",
+      buyerEmail: "customer@zyrenstore.com",
       originalPriceINR: totalPrice,
       originalPriceUSD: totalPriceUSD,
       discountPercentage: 0,
@@ -137,7 +137,7 @@ export default function TopUpPage() {
       paymentMethod: paymentMethod === "upi" ? "Instant UPI / QR" : "WhatsApp Direct",
       paymentStatus: "Verified & Paid",
       generatedAt: new Date().toISOString(),
-      thankYouMessage: `Thank you for recharging with MLBB Haven! Your ${selectedPack.name} is being delivered to User ID ${userId} (${zoneId}). Delivery completes in under 60 seconds.`,
+      thankYouMessage: `Thank you for recharging with Zyren Store! Your ${selectedPack.name} is being delivered to User ID ${userId} (${zoneId}). Delivery completes in under 60 seconds.`,
     };
 
     const saved = addReceipt(newReceipt);
@@ -152,8 +152,8 @@ export default function TopUpPage() {
   };
 
   // Generate WhatsApp message URL
-  const whatsappUrl = `https://wa.me/919876543210?text=${encodeURIComponent(
-    `Hello MLBB Haven! I want to top up:\n\n• Server: ${selectedGame.name} (${selectedGame.region})\n• User ID: ${userId || "[Pending]"}\n• Zone ID: ${zoneId || "[Pending]"}\n• IGN: ${verifiedIgn || "Not verified"}\n• Package: ${selectedPack.name}\n• Quantity: ${quantity}\n• Total Amount: ₹${totalPrice}\n\nPlease share payment QR and confirm instant delivery!`
+  const whatsappUrl = `https://wa.me/917005322423?text=${encodeURIComponent(
+    `Hello Zyren Store! I want to top up:\n\n• Server: ${selectedGame.name} (${selectedGame.region})\n• User ID: ${userId || "[Pending]"}\n• Zone ID: ${zoneId || "[Pending]"}\n• IGN: ${verifiedIgn || "Not verified"}\n• Package: ${selectedPack.name}\n• Quantity: ${quantity}\n• Total Amount: ₹${totalPrice}\n\nPlease share payment QR and confirm instant delivery!`
   )}`;
 
   return (
@@ -752,7 +752,7 @@ export default function TopUpPage() {
               <div className="flex flex-col items-center justify-center p-4 rounded-2xl bg-white text-slate-900 shadow-md">
                 {/* Simulated dynamic UPI QR code with amount embedded */}
                 <img
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=upi://pay?pa=mlbbhaven@upi&pn=MLBBHaven&am=${totalPrice}&cu=INR`}
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=upi://pay?pa=zyrenstore@upi&pn=ZyrenStore&am=${totalPrice}&cu=INR`}
                   alt="UPI QR Code"
                   className="w-40 h-40 rounded-lg"
                 />
@@ -760,9 +760,9 @@ export default function TopUpPage() {
                   Scan with GPay, PhonePe, Paytm, or BHIM
                 </p>
                 <div className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-600">
-                  <span>UPI ID: <strong className="font-mono">mlbbhaven@upi</strong></span>
+                  <span>UPI ID: <strong className="font-mono">zyrenstore@upi</strong></span>
                   <button
-                    onClick={() => handleCopy("mlbbhaven@upi", "UPI ID")}
+                    onClick={() => handleCopy("zyrenstore@upi", "UPI ID")}
                     className="p-1 hover:text-[#7c5cfc]"
                     title="Copy UPI ID"
                   >

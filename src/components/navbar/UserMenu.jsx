@@ -8,12 +8,11 @@ import {
   Receipt, 
   LogOut, 
   LogIn, 
-  RefreshCw,
   Sparkles 
 } from "lucide-react";
 
 export default function UserMenu() {
-  const { currentUser, isAdmin, switchDemoRole, logout } = useAuth();
+  const { currentUser, isAdmin, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const menuRef = useRef(null);
   const navigate = useNavigate();
@@ -32,7 +31,7 @@ export default function UserMenu() {
     return (
       <Link
         to="/login"
-        className="flex items-center gap-2 px-4 py-2 rounded-full bg-[#7c5cfc] hover:bg-[#6a46fc] text-white text-xs font-bold shadow-[0_0_20px_rgba(124,92,252,0.4)] transition transform hover:-translate-y-0.5"
+        className="flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-full bg-[#7c5cfc] hover:bg-[#6a46fc] text-white text-xs font-bold shadow-[0_0_15px_rgba(124,92,252,0.35)] transition transform hover:-translate-y-0.5 whitespace-nowrap shrink-0"
       >
         <LogIn className="w-3.5 h-3.5" />
         <span>Sign In</span>
@@ -48,7 +47,7 @@ export default function UserMenu() {
         aria-label="User Menu"
       >
         <img
-          src={currentUser.photoURL || `https://api.dicebear.com/7.x/bottts/svg?seed=${currentUser.email}`}
+          src={currentUser.photoURL || "/USER PFP/pfp 1.jpg"}
           alt={currentUser.displayName || "User"}
           className="w-8 h-8 rounded-full object-cover"
         />
@@ -61,6 +60,11 @@ export default function UserMenu() {
               <p className="text-xs font-bold text-white truncate">
                 {currentUser.displayName || "Gamer"}
               </p>
+              {isAdmin && (
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#7c5cfc]/20 text-[#a78bfa] border border-[#7c5cfc]/30 font-bold">
+                  Admin
+                </span>
+              )}
             </div>
             <p className="text-[11px] text-slate-400 truncate">
               {currentUser.email}
@@ -96,43 +100,6 @@ export default function UserMenu() {
                 <span>Admin Dashboard</span>
               </Link>
             )}
-          </div>
-
-          {/* Role switcher */}
-          <div className="px-4 py-2 border-t border-[#1c1c2e] bg-[#090910]">
-            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1">
-              <RefreshCw className="w-3 h-3 text-[#7c5cfc]" /> Quick Switch Role
-            </p>
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  switchDemoRole("admin");
-                  setOpen(false);
-                }}
-                className={`text-[10px] font-semibold py-1 px-2 rounded-lg border transition text-center ${
-                  isAdmin
-                    ? "bg-[#7c5cfc] text-white border-[#7c5cfc] shadow-[0_0_10px_rgba(124,92,252,0.4)]"
-                    : "bg-[#141422] border-[#222238] text-slate-300 hover:text-white"
-                }`}
-              >
-                Administrator
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  switchDemoRole("user");
-                  setOpen(false);
-                }}
-                className={`text-[10px] font-semibold py-1 px-2 rounded-lg border transition text-center ${
-                  !isAdmin
-                    ? "bg-[#7c5cfc] text-white border-[#7c5cfc] shadow-[0_0_10px_rgba(124,92,252,0.4)]"
-                    : "bg-[#141422] border-[#222238] text-slate-300 hover:text-white"
-                }`}
-              >
-                Regular Buyer
-              </button>
-            </div>
           </div>
 
           <div className="pt-1 border-t border-[#1c1c2e]">

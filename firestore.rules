@@ -1,0 +1,651 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model & Security Architecture
+// ===============================================================
+//
+// Project: Zyren Store (zyren-store)
+// Admin Authority: anupsk770@gmail.com, rohitsaha4868@gmail.com
+//
+// Collections & Document Structure:
+//
+// 1. Collection: users
+//    Document ID: {userId} (Must strictly match Firebase Auth request.auth.uid)
+//    Fields:
+//      - uid: string (required, 1-128 chars, immutable, matches auth.uid)
+//      - email: string (required, valid email pattern, max 100 chars, immutable by user)
+//      - displayName: string (required, 1-100 chars)
+//      - photoURL: string (optional, max 2000 chars)
+//      - role: string (optional, 'admin' | 'user' | 'member', immutable by non-admin)
+//      - emailNotifications: bool (optional)
+//      - registeredAt: string | timestamp (optional, immutable)
+//      - status: string (optional, 'active' | 'suspended', immutable by non-admin)
+//      - createdAt: string | timestamp (optional)
+//      - updatedAt: string | timestamp (optional)
+//
+// 2. Collection: accounts
+//    Document ID: {accountId}
+//    Fields:
+//      - id: string (optional, max 100 chars)
+//      - title: string (required, 1-200 chars)
+//      - category: string (required, 1-100 chars)
+//      - highestRank: string (optional, max 100 chars)
+//      - currentRank: string (optional, max 100 chars)
+//      - level: number (optional, >= 0)
+//      - totalSkins: number (optional, >= 0)
+//      - totalHeroes: number (optional, >= 0)
+//      - priceINR: number (required, >= 0)
+//      - priceUSD: number (required, >= 0)
+//      - status: string (required, 'available' | 'sold' | 'reserved' | 'pending')
+//      - featured: bool (optional)
+//      - mainImage: string (optional, max 2000 chars)
+//      - galleryImages: list of strings (optional, max 30 items)
+//      - description: string (optional, max 10000 chars)
+//      - winRate: string (optional, max 30 chars)
+//      - matches: string | number (optional)
+//      - emblemLevel: string (optional, max 100 chars)
+//      - legendSkins: number (optional, >= 0)
+//      - collectorSkins: number (optional, >= 0)
+//      - aspirantsSkins: number (optional, >= 0)
+//      - server: string (optional, max 100 chars)
+//      - collectorLevel: string (optional, max 100 chars)
+//      - costPriceINR: number (optional, >= 0)
+//      - soldAt: string | timestamp (optional, max 60 chars if string)
+//      - createdAt: string | timestamp (optional)
+//      - updatedAt: string | timestamp (optional)
+//
+// 3. Collection: banners
+//    Document ID: {bannerId}
+//    Fields:
+//      - id: string (optional, max 100 chars)
+//      - badge: string (optional, max 100 chars)
+//      - title: string (required, 1-200 chars)
+//      - highlightWord: string (optional, max 100 chars)
+//      - subtitle: string (optional, max 500 chars)
+//      - ctaPrimaryText: string (optional, max 100 chars)
+//      - ctaPrimaryLink: string (optional, max 500 chars)
+//      - ctaSecondaryText: string (optional, max 100 chars)
+//      - ctaSecondaryLink: string (optional, max 500 chars)
+//      - image: string (required, 1-2000 chars)
+//      - active: bool (required)
+//      - order: number (required, >= 0)
+//      - createdAt: string | timestamp (optional)
+//      - updatedAt: string | timestamp (optional)
+//
+// 4. Collection: settings
+//    Document ID: {settingId}
+//    Fields:
+//      - websiteName: string (optional, max 200 chars)
+//      - tagline: string (optional, max 300 chars)
+//      - whatsappNumber: string (optional, max 50 chars)
+//      - whatsappPrefillBuy: string (optional, max 1000 chars)
+//      - whatsappPrefillSell: string (optional, max 1000 chars)
+//      - contactEmail: string (optional, max 100 chars)
+//      - currency: string (optional, max 20 chars)
+//      - inrToUsdRate: number (optional, >= 0)
+//      - discordUrl: string (optional, max 500 chars)
+//      - youtubeUrl: string (optional, max 500 chars)
+//      - instagramUrl: string (optional, max 500 chars)
+//      - twitterUrl: string (optional, max 500 chars)
+//      - heroBadge: string (optional, max 200 chars)
+//      - heroHeading: string (optional, max 200 chars)
+//      - heroSubheading: string (optional, max 500 chars)
+//      - emailNotificationsEnabled: bool (optional)
+//      - giveawayEnabled: bool (optional)
+//      - giveawayImage: string (optional, max 2000 chars)
+//      - giveawayButtonText: string (optional, max 100 chars)
+//      - giveawayLinkUrl: string (optional, max 1000 chars)
+//      - giveawayTitle: string (optional, max 200 chars)
+//      - createdAt: string | timestamp (optional)
+//      - updatedAt: string | timestamp (optional)
+//
+// 5. Collection: community
+//    Document ID: {postId}
+//    Fields:
+//      - id: string (optional, max 100 chars)
+//      - title: string (required, 1-300 chars)
+//      - content: string (required, 1-10000 chars)
+//      - category: string (required, 1-100 chars)
+//      - image: string (optional, max 2000 chars)
+//      - authorName: string (optional, max 100 chars)
+//      - authorRole: string (optional, max 50 chars)
+//      - authorAvatar: string (optional, max 2000 chars)
+//      - authorUid: string (optional, max 128 chars, matches auth.uid)
+//      - authorEmail: string (optional, max 100 chars)
+//      - uid: string (optional, max 128 chars, matches auth.uid)
+//      - upvotes: int (optional)
+//      - commentsCount: int (optional)
+//      - comments: list of maps (optional, max 500 items)
+//      - isPinned: bool (optional, only admin can pin/unpin)
+//      - userHasUpvoted: bool (optional)
+//      - createdAt: string | timestamp (optional, immutable)
+//      - updatedAt: string | timestamp (optional)
+//
+//    Subcollection: community/{postId}/comments/{commentId}
+//    Fields:
+//      - id: string (optional, max 100 chars)
+//      - authorName: string (optional, max 100 chars)
+//      - authorAvatar: string (optional, max 2000 chars)
+//      - authorUid: string (optional, max 128 chars, matches auth.uid)
+//      - authorEmail: string (optional, max 100 chars)
+//      - uid: string (optional, max 128 chars)
+//      - content: string (required, 1-3000 chars)
+//      - likes: int (optional)
+//      - createdAt: string | timestamp (optional, immutable)
+//      - updatedAt: string | timestamp (optional)
+//
+// 6. Collection: receipts
+//    Document ID: {receiptId}
+//    Fields:
+//      - id: string (optional, max 100 chars)
+//      - receiptNumber: string (required, 1-100 chars)
+//      - accountId: string (required, 1-100 chars)
+//      - accountTitle: string (required, 1-200 chars)
+//      - accountCategory: string (optional, max 100 chars)
+//      - accountRank: string (optional, max 100 chars)
+//      - totalSkins: number (optional, >= 0)
+//      - totalHeroes: number (optional, >= 0)
+//      - buyerName: string (required, 1-100 chars)
+//      - buyerEmail: string (required, max 100 chars, valid email)
+//      - buyerUid: string (optional, max 128 chars)
+//      - originalPriceINR: number (optional, >= 0)
+//      - originalPriceUSD: number (optional, >= 0)
+//      - discountPercentage: number (optional, >= 0)
+//      - discountAmountINR: number (optional, >= 0)
+//      - finalAmountINR: number (required, >= 0)
+//      - finalAmountUSD: number (required, >= 0)
+//      - paymentMethod: string (required, 1-100 chars)
+//      - paymentStatus: string (required, 1-50 chars)
+//      - emailStatus: string (optional, max 50 chars)
+//      - generatedAt: string | timestamp (optional)
+//      - createdAt: string | timestamp (optional)
+//      - thankYouMessage: string (optional, max 1000 chars)
+//
+// 7. Collection: admin_notes
+//    Document ID: {noteId}
+//    Fields:
+//      - id: string (optional, max 100 chars)
+//      - title: string (optional, max 200 chars)
+//      - content: string (required, 1-5000 chars)
+//      - category: string (optional, max 50 chars)
+//      - color: string (optional, max 50 chars)
+//      - isPinned: bool (optional)
+//      - isCompleted: bool (optional)
+//      - createdAt: string | timestamp (optional)
+//      - updatedAt: string | timestamp (optional)
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Global Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        'email' in request.auth.token &&
+        request.auth.token.email in ['anupsk770@gmail.com', 'rohitsaha4868@gmail.com'];
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() > 3 &&
+        email.size() <= 100 &&
+        email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        (data[field] is string && data[field].size() >= minLen && data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalNumber(data, field, minVal) {
+      return !(field in data) ||
+        ((data[field] is int || data[field] is float) && data[field] >= minVal);
+    }
+
+    function isValidOptionalBool(data, field) {
+      return !(field in data) || (data[field] is bool);
+    }
+
+    function isValidOptionalTimestampOrString(data, field) {
+      return !(field in data) ||
+        data[field] is timestamp ||
+        (data[field] is string && data[field].size() <= 60);
+    }
+
+    // ===============================================================
+    // Domain Validators (Applied on BOTH create and update)
+    // ===============================================================
+
+    function isValidUser(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'role', 'emailNotifications', 'registeredAt', 'status', 'createdAt', 'updatedAt']) &&
+        data.uid == userId &&
+        data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 100 &&
+        isValidEmail(data.email) &&
+        isValidOptionalString(data, 'photoURL', 0, 2000) &&
+        (!('role' in data) || data.role in ['admin', 'user', 'member']) &&
+        isValidOptionalBool(data, 'emailNotifications') &&
+        (!('status' in data) || data.status in ['active', 'suspended']) &&
+        isValidOptionalTimestampOrString(data, 'registeredAt') &&
+        isValidOptionalTimestampOrString(data, 'createdAt') &&
+        isValidOptionalTimestampOrString(data, 'updatedAt');
+    }
+
+    function isValidAccount(data) {
+      return data.keys().hasAll(['title', 'category', 'priceINR', 'priceUSD', 'status']) &&
+        data.keys().hasOnly([
+          'id', 'title', 'category', 'highestRank', 'currentRank', 'level',
+          'totalSkins', 'totalHeroes', 'priceINR', 'priceUSD', 'status',
+          'featured', 'mainImage', 'galleryImages', 'description', 'winRate',
+          'matches', 'emblemLevel', 'legendSkins', 'collectorSkins', 'aspirantsSkins',
+          'server', 'collectorLevel', 'costPriceINR', 'soldAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+        data.category is string && data.category.size() > 0 && data.category.size() <= 100 &&
+        (data.priceINR is int || data.priceINR is float) && data.priceINR >= 0 &&
+        (data.priceUSD is int || data.priceUSD is float) && data.priceUSD >= 0 &&
+        data.status is string && data.status in ['available', 'sold', 'reserved', 'pending'] &&
+        isValidOptionalString(data, 'id', 0, 100) &&
+        isValidOptionalString(data, 'highestRank', 0, 100) &&
+        isValidOptionalString(data, 'currentRank', 0, 100) &&
+        isValidOptionalNumber(data, 'level', 0) &&
+        isValidOptionalNumber(data, 'totalSkins', 0) &&
+        isValidOptionalNumber(data, 'totalHeroes', 0) &&
+        isValidOptionalBool(data, 'featured') &&
+        isValidOptionalString(data, 'mainImage', 0, 2000) &&
+        (!('galleryImages' in data) || (data.galleryImages is list && data.galleryImages.size() <= 30)) &&
+        isValidOptionalString(data, 'description', 0, 10000) &&
+        isValidOptionalString(data, 'winRate', 0, 30) &&
+        isValidOptionalString(data, 'emblemLevel', 0, 100) &&
+        isValidOptionalNumber(data, 'legendSkins', 0) &&
+        isValidOptionalNumber(data, 'collectorSkins', 0) &&
+        isValidOptionalNumber(data, 'aspirantsSkins', 0) &&
+        isValidOptionalString(data, 'server', 0, 100) &&
+        isValidOptionalString(data, 'collectorLevel', 0, 100) &&
+        isValidOptionalNumber(data, 'costPriceINR', 0) &&
+        isValidOptionalTimestampOrString(data, 'soldAt') &&
+        isValidOptionalTimestampOrString(data, 'createdAt') &&
+        isValidOptionalTimestampOrString(data, 'updatedAt');
+    }
+
+    function isValidBanner(data) {
+      return data.keys().hasAll(['title', 'image', 'active', 'order']) &&
+        data.keys().hasOnly([
+          'id', 'badge', 'title', 'highlightWord', 'subtitle',
+          'ctaPrimaryText', 'ctaPrimaryLink', 'ctaSecondaryText', 'ctaSecondaryLink',
+          'image', 'active', 'order', 'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+        data.image is string && data.image.size() > 0 && data.image.size() <= 2000 &&
+        data.active is bool &&
+        (data.order is int || data.order is float) && data.order >= 0 &&
+        isValidOptionalString(data, 'id', 0, 100) &&
+        isValidOptionalString(data, 'badge', 0, 100) &&
+        isValidOptionalString(data, 'highlightWord', 0, 100) &&
+        isValidOptionalString(data, 'subtitle', 0, 500) &&
+        isValidOptionalString(data, 'ctaPrimaryText', 0, 100) &&
+        isValidOptionalString(data, 'ctaPrimaryLink', 0, 500) &&
+        isValidOptionalString(data, 'ctaSecondaryText', 0, 100) &&
+        isValidOptionalString(data, 'ctaSecondaryLink', 0, 500) &&
+        isValidOptionalTimestampOrString(data, 'createdAt') &&
+        isValidOptionalTimestampOrString(data, 'updatedAt');
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasOnly([
+          'websiteName', 'tagline', 'whatsappNumber', 'whatsappPrefillBuy', 'whatsappPrefillSell',
+          'contactEmail', 'currency', 'inrToUsdRate', 'discordUrl', 'youtubeUrl',
+          'instagramUrl', 'twitterUrl', 'heroBadge', 'heroHeading', 'heroSubheading',
+          'emailNotificationsEnabled',
+          'giveawayEnabled', 'giveawayImage', 'giveawayButtonText', 'giveawayLinkUrl', 'giveawayTitle',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidOptionalString(data, 'websiteName', 0, 200) &&
+        isValidOptionalString(data, 'tagline', 0, 300) &&
+        isValidOptionalString(data, 'whatsappNumber', 0, 50) &&
+        isValidOptionalString(data, 'whatsappPrefillBuy', 0, 1000) &&
+        isValidOptionalString(data, 'whatsappPrefillSell', 0, 1000) &&
+        isValidOptionalString(data, 'contactEmail', 0, 100) &&
+        isValidOptionalString(data, 'currency', 0, 20) &&
+        isValidOptionalNumber(data, 'inrToUsdRate', 0) &&
+        isValidOptionalString(data, 'discordUrl', 0, 500) &&
+        isValidOptionalString(data, 'youtubeUrl', 0, 500) &&
+        isValidOptionalString(data, 'instagramUrl', 0, 500) &&
+        isValidOptionalString(data, 'twitterUrl', 0, 500) &&
+        isValidOptionalString(data, 'heroBadge', 0, 200) &&
+        isValidOptionalString(data, 'heroHeading', 0, 200) &&
+        isValidOptionalString(data, 'heroSubheading', 0, 500) &&
+        isValidOptionalBool(data, 'emailNotificationsEnabled') &&
+        isValidOptionalBool(data, 'giveawayEnabled') &&
+        isValidOptionalString(data, 'giveawayImage', 0, 2000) &&
+        isValidOptionalString(data, 'giveawayButtonText', 0, 100) &&
+        isValidOptionalString(data, 'giveawayLinkUrl', 0, 1000) &&
+        isValidOptionalString(data, 'giveawayTitle', 0, 200) &&
+        isValidOptionalTimestampOrString(data, 'createdAt') &&
+        isValidOptionalTimestampOrString(data, 'updatedAt');
+    }
+
+    function isValidPost(data) {
+      return data.keys().hasAll(['title', 'content', 'category']) &&
+        data.keys().hasOnly([
+          'id', 'title', 'content', 'category', 'image',
+          'authorName', 'authorRole', 'authorAvatar', 'authorUid', 'authorEmail', 'uid',
+          'upvotes', 'commentsCount', 'comments', 'isPinned', 'userHasUpvoted',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 300 &&
+        data.content is string && data.content.size() > 0 && data.content.size() <= 10000 &&
+        data.category is string && data.category.size() > 0 && data.category.size() <= 100 &&
+        isValidOptionalString(data, 'id', 0, 100) &&
+        isValidOptionalString(data, 'image', 0, 2000) &&
+        isValidOptionalString(data, 'authorName', 0, 100) &&
+        isValidOptionalString(data, 'authorRole', 0, 50) &&
+        isValidOptionalString(data, 'authorAvatar', 0, 2000) &&
+        isValidOptionalString(data, 'authorUid', 0, 128) &&
+        isValidOptionalString(data, 'authorEmail', 0, 100) &&
+        isValidOptionalString(data, 'uid', 0, 128) &&
+        isValidOptionalNumber(data, 'upvotes', 0) &&
+        isValidOptionalNumber(data, 'commentsCount', 0) &&
+        (!('comments' in data) || (data.comments is list && data.comments.size() <= 500)) &&
+        isValidOptionalBool(data, 'isPinned') &&
+        isValidOptionalBool(data, 'userHasUpvoted') &&
+        isValidOptionalTimestampOrString(data, 'createdAt') &&
+        isValidOptionalTimestampOrString(data, 'updatedAt');
+    }
+
+    function isPostAuthor(postData) {
+      return isAuthenticated() && (
+        (('authorUid' in postData) && postData.authorUid == request.auth.uid) ||
+        (('uid' in postData) && postData.uid == request.auth.uid)
+      );
+    }
+
+    function isValidComment(data) {
+      return data.keys().hasAll(['content']) &&
+        data.keys().hasOnly([
+          'id', 'authorName', 'authorAvatar', 'authorUid', 'authorEmail', 'uid',
+          'content', 'likes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.content is string && data.content.size() > 0 && data.content.size() <= 3000 &&
+        isValidOptionalString(data, 'id', 0, 100) &&
+        isValidOptionalString(data, 'authorName', 0, 100) &&
+        isValidOptionalString(data, 'authorAvatar', 0, 2000) &&
+        isValidOptionalString(data, 'authorUid', 0, 128) &&
+        isValidOptionalString(data, 'authorEmail', 0, 100) &&
+        isValidOptionalString(data, 'uid', 0, 128) &&
+        isValidOptionalNumber(data, 'likes', 0) &&
+        isValidOptionalTimestampOrString(data, 'createdAt') &&
+        isValidOptionalTimestampOrString(data, 'updatedAt');
+    }
+
+    function isCommentAuthor(commentData) {
+      return isAuthenticated() && (
+        (('authorUid' in commentData) && commentData.authorUid == request.auth.uid) ||
+        (('uid' in commentData) && commentData.uid == request.auth.uid)
+      );
+    }
+
+    function isValidReceipt(data) {
+      return data.keys().hasAll([
+          'receiptNumber', 'accountId', 'accountTitle', 'buyerName', 'buyerEmail',
+          'finalAmountINR', 'finalAmountUSD', 'paymentMethod', 'paymentStatus'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'receiptNumber', 'accountId', 'accountTitle', 'accountCategory',
+          'accountRank', 'totalSkins', 'totalHeroes', 'buyerName', 'buyerEmail',
+          'buyerUid', 'originalPriceINR', 'originalPriceUSD', 'discountPercentage',
+          'discountAmountINR', 'finalAmountINR', 'finalAmountUSD', 'paymentMethod',
+          'paymentStatus', 'emailStatus', 'generatedAt', 'createdAt', 'thankYouMessage'
+        ]) &&
+        data.receiptNumber is string && data.receiptNumber.size() > 0 && data.receiptNumber.size() <= 100 &&
+        data.accountId is string && data.accountId.size() > 0 && data.accountId.size() <= 100 &&
+        data.accountTitle is string && data.accountTitle.size() > 0 && data.accountTitle.size() <= 200 &&
+        data.buyerName is string && data.buyerName.size() > 0 && data.buyerName.size() <= 100 &&
+        isValidEmail(data.buyerEmail) &&
+        (data.finalAmountINR is int || data.finalAmountINR is float) && data.finalAmountINR >= 0 &&
+        (data.finalAmountUSD is int || data.finalAmountUSD is float) && data.finalAmountUSD >= 0 &&
+        data.paymentMethod is string && data.paymentMethod.size() > 0 && data.paymentMethod.size() <= 100 &&
+        data.paymentStatus is string && data.paymentStatus.size() > 0 && data.paymentStatus.size() <= 50 &&
+        isValidOptionalString(data, 'id', 0, 100) &&
+        isValidOptionalString(data, 'accountCategory', 0, 100) &&
+        isValidOptionalString(data, 'accountRank', 0, 100) &&
+        isValidOptionalNumber(data, 'totalSkins', 0) &&
+        isValidOptionalNumber(data, 'totalHeroes', 0) &&
+        isValidOptionalString(data, 'buyerUid', 0, 128) &&
+        isValidOptionalNumber(data, 'originalPriceINR', 0) &&
+        isValidOptionalNumber(data, 'originalPriceUSD', 0) &&
+        isValidOptionalNumber(data, 'discountPercentage', 0) &&
+        isValidOptionalNumber(data, 'discountAmountINR', 0) &&
+        isValidOptionalString(data, 'emailStatus', 0, 50) &&
+        isValidOptionalString(data, 'thankYouMessage', 0, 1000) &&
+        isValidOptionalTimestampOrString(data, 'generatedAt') &&
+        isValidOptionalTimestampOrString(data, 'createdAt');
+    }
+
+    function canReadReceipt() {
+      return isAuthenticated() && (
+        isAdmin() ||
+        (('buyerUid' in resource.data) && request.auth.uid == resource.data.buyerUid) ||
+        (('buyerEmail' in resource.data) && 'email' in request.auth.token &&
+         request.auth.token.email == resource.data.buyerEmail)
+      );
+    }
+
+    function isCheckoutReceiptCreation() {
+      return isAuthenticated() && (
+        (('buyerUid' in request.resource.data) && request.resource.data.buyerUid == request.auth.uid) ||
+        (('buyerEmail' in request.resource.data) && 'email' in request.auth.token &&
+         request.auth.token.email == request.resource.data.buyerEmail)
+      );
+    }
+
+    function isValidAdminNote(data) {
+      return data.keys().hasAll(['content']) &&
+        data.keys().hasOnly([
+          'id', 'title', 'content', 'category', 'color',
+          'isPinned', 'isCompleted', 'createdAt', 'updatedAt'
+        ]) &&
+        data.content is string && data.content.size() > 0 && data.content.size() <= 5000 &&
+        isValidOptionalString(data, 'id', 0, 100) &&
+        isValidOptionalString(data, 'title', 0, 200) &&
+        isValidOptionalString(data, 'category', 0, 50) &&
+        isValidOptionalString(data, 'color', 0, 50) &&
+        isValidOptionalBool(data, 'isPinned') &&
+        isValidOptionalBool(data, 'isCompleted') &&
+        isValidOptionalTimestampOrString(data, 'createdAt') &&
+        isValidOptionalTimestampOrString(data, 'updatedAt');
+    }
+
+    // ===============================================================
+    // Root Matchers & Access Control Rules
+    // ===============================================================
+
+    // Deny all by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 1. Users Collection
+    match /users/{userId} {
+      // Authenticated users can read their own profile; admin can read all users
+      allow read: if isOwner(userId) || isAdmin();
+
+      // Regular users can create their own profile with 'user' role; admin can bootstrap admin profiles
+      allow create: if (
+        isOwner(userId) &&
+        isValidUser(request.resource.data, userId) &&
+        (!('role' in request.resource.data) || request.resource.data.role == 'user')
+      ) || (
+        isAdmin() &&
+        isValidUser(request.resource.data, userId)
+      );
+
+      // Regular users can update their own profile while protecting role, status, email, and uid; admin can manage all
+      allow update: if (
+        isOwner(userId) &&
+        isValidUser(request.resource.data, userId) &&
+        areImmutableFieldsUnchanged(['uid', 'email', 'role', 'status', 'registeredAt'])
+      ) || (
+        isAdmin() &&
+        isValidUser(request.resource.data, userId) &&
+        areImmutableFieldsUnchanged(['uid'])
+      );
+
+      // Only admin can delete user profiles
+      allow delete: if isAdmin();
+    }
+
+    // 2. Accounts Collection (Store Listings)
+    match /accounts/{accountId} {
+      // Publicly viewable account listings
+      allow read: if true;
+
+      // Only verified admin can create, modify, or delete account listings
+      allow create: if isAdmin() && isValidAccount(request.resource.data);
+      allow update: if isAdmin() && isValidAccount(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // 3. Banners Collection (Promotional Carousel)
+    match /banners/{bannerId} {
+      // Publicly viewable banners
+      allow read: if true;
+
+      // Only verified admin can manage banners
+      allow create: if isAdmin() && isValidBanner(request.resource.data);
+      allow update: if isAdmin() && isValidBanner(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // 4. Settings Collection (Website Configurations)
+    match /settings/{settingId} {
+      // Publicly viewable website settings
+      allow read: if true;
+
+      // Only verified admin can modify website settings
+      allow create: if isAdmin() && isValidSettings(request.resource.data);
+      allow update: if isAdmin() && isValidSettings(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // 5. Community Collection (Posts & Subcollections)
+    match /community/{postId} {
+      // Publicly viewable community posts
+      allow read: if true;
+
+      // Authenticated users can create posts bound to their own identity (non-admins cannot pin)
+      allow create: if isAuthenticated() &&
+        isValidPost(request.resource.data) &&
+        (!('authorUid' in request.resource.data) || request.resource.data.authorUid == request.auth.uid) &&
+        (!('uid' in request.resource.data) || request.resource.data.uid == request.auth.uid) &&
+        (!('isPinned' in request.resource.data) || request.resource.data.isPinned == false || isAdmin());
+
+      // Author can update post content (cannot change author or pin); admin can update all; authenticated users can upvote
+      allow update: if isAuthenticated() && (
+        (
+          isPostAuthor(resource.data) &&
+          isValidPost(request.resource.data) &&
+          areImmutableFieldsUnchanged(['authorUid', 'uid', 'createdAt']) &&
+          (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['isPinned']) || isAdmin())
+        ) ||
+        (
+          isAdmin() &&
+          isValidPost(request.resource.data)
+        ) ||
+        (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['upvotes', 'userHasUpvoted']) &&
+          isValidOptionalBool(request.resource.data, 'userHasUpvoted') &&
+          (request.resource.data.upvotes is int || request.resource.data.upvotes is float) &&
+          (request.resource.data.upvotes == resource.data.upvotes + 1 ||
+           request.resource.data.upvotes == resource.data.upvotes - 1)
+        )
+      );
+
+      // Author or admin can delete the post
+      allow delete: if isAuthenticated() && (isPostAuthor(resource.data) || isAdmin());
+
+      // Comments Subcollection
+      match /comments/{commentId} {
+        allow read: if true;
+
+        allow create: if isAuthenticated() &&
+          isValidComment(request.resource.data) &&
+          (!('authorUid' in request.resource.data) || request.resource.data.authorUid == request.auth.uid) &&
+          (!('uid' in request.resource.data) || request.resource.data.uid == request.auth.uid);
+
+        allow update: if isAuthenticated() && (
+          (
+            isCommentAuthor(resource.data) &&
+            isValidComment(request.resource.data) &&
+            areImmutableFieldsUnchanged(['authorUid', 'uid', 'createdAt'])
+          ) ||
+          (
+            isAdmin() &&
+            isValidComment(request.resource.data)
+          ) ||
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes']) &&
+            (request.resource.data.likes is int || request.resource.data.likes is float) &&
+            (request.resource.data.likes == resource.data.likes + 1 ||
+             request.resource.data.likes == resource.data.likes - 1)
+          )
+        );
+
+        allow delete: if isAuthenticated() && (isCommentAuthor(resource.data) || isAdmin());
+      }
+
+      // Other subcollections under community (e.g., reactions, reports)
+      match /{subcollection}/{docId} {
+        allow read: if true;
+
+        allow create: if subcollection != 'comments' &&
+          isAuthenticated() &&
+          (!('authorUid' in request.resource.data) || request.resource.data.authorUid == request.auth.uid);
+
+        allow update: if subcollection != 'comments' &&
+          isAuthenticated() &&
+          (isAdmin() || (('authorUid' in resource.data) && resource.data.authorUid == request.auth.uid));
+
+        allow delete: if subcollection != 'comments' &&
+          isAuthenticated() &&
+          (isAdmin() || (('authorUid' in resource.data) && resource.data.authorUid == request.auth.uid));
+      }
+    }
+
+    // 6. Receipts Collection (Transactional Buyer Invoices)
+    match /receipts/{receiptId} {
+      // Buyer can view their own receipt by matching UID or verified email; admin can view all receipts
+      allow read: if canReadReceipt();
+
+      // Receipts can be created during authenticated checkout by the verified buyer, or directly by the admin
+      allow create: if (isAdmin() || isCheckoutReceiptCreation()) && isValidReceipt(request.resource.data);
+
+      // Receipts are immutable financial records: only admin can update (e.g., status/emailStatus) or delete
+      allow update: if isAdmin() && isValidReceipt(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // 7. Admin Notes Collection (Internal Admin Task & Sticky Notes)
+    match /admin_notes/{noteId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidAdminNote(request.resource.data);
+      allow update: if isAdmin() && isValidAdminNote(request.resource.data);
+      allow delete: if isAdmin();
+    }
+  }
+}
